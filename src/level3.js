@@ -1,4 +1,4 @@
-// 第三關:捷運公園(公園+捷運,專打噪音,尤其是手機擴音)
+// 第三關(大結局):捷運公園專打噪音,打倒噪音天王後,里長從辦公大樓出來決戰
 import s1 from './img/story_9.jpg';
 import s2 from './img/story_10.jpg';
 import s3 from './img/story_11.jpg';
@@ -16,7 +16,11 @@ import phone from './img/phone.png';
 import grandma from './img/grandma.png';
 import lolli from './img/lolli.png';
 import { buildPark } from './park.js';
-import { Boss3 } from './boss.js';
+import s5 from './img/story_13.jpg';
+import s6 from './img/story_14.jpg';
+import s7 from './img/story_15.jpg';
+import s8 from './img/story_16.jpg';
+import { Boss3, Boss4 } from './boss.js';
 
 const CAST = [
   { img: video, x: -3.4, z: -4, noise: [92, 128, 'video'], bad: 1, type: 'phone', spots: [[5.4, -26], [-6, -47]], why: '看影片開到最大聲,整個公園陪他看', pts: 150, fight: .45, speed: 2.9, eyeY: 126, lines: {
@@ -52,7 +56,7 @@ const CAST = [
 ];
 
 export default {
-  no: 3, name: '捷運公園', goal: '制裁:手機開擴音、製造噪音', careful: '戴耳機、靜音、小聲講話的不算', quota: 5, sniff: '那邊好吵', done: '捷運公園 終於可以睡午覺了',
+  no: 3, name: '捷運公園', sub: '大結局', par: 400, goal: '制裁:手機開擴音、製造噪音', careful: '戴耳機、靜音、小聲講話的不算', quota: 5, sniff: '那邊好吵', done: '里長下台,公園終於可以睡午覺了',
   build: buildPark, cast: CAST, Boss: Boss3, bossName: '噪音天王', gateName: '露天舞台', gateSub: '噪音源頭在台上', gateWait: '演唱會圍籬擋路!', gateGo: '圍籬打開了!去後面的露天舞台',
   spawn: [0, 10.5], gate: -58, enter: -64.5, bossAt: [0, -66.5], arena: -63, back: -63.4,
   env: { fog: [0x54308c, 26, 115], hemi: [0xb898f0, 0x4e4494, 1.85], sun: [0xffa8c0, 1.35], at: [16, 26, 14], sky: [.46, .4, .74], gun: '#f0dcf4' },
@@ -68,8 +72,23 @@ export default {
   ],
   down: [
     { who: 'boss', f: 4, t: '我只是想要有人聽我唱歌嘛…\n里長說,吵到大家簽連署就有錢拿…' }, { who: 'hero', face: 'judge', t: '簽什麼連署?' },
-    { who: 'boss', f: 4, t: '他要把公園剷平蓋停車場啦!\n文件都在里長辦公大樓!' }, { who: 'hero', face: 'grin', t: '抽菸、插隊、噪音,全是你養出來的。\n里長,我要去拜訪你了。' },
+    { who: 'boss', f: 4, t: '他要把公園剷平蓋停車場啦!\n人就在後面那棟金光閃閃的大樓!' }, { who: 'hero', face: 'grin', t: '抽菸、插隊、噪音,原來是同一個老闆。\n里長,出來面對。' },
   ],
+  // ---------- 大結局:里長 ----------
+  final: {
+    Boss: Boss4, bossName: '里長', boom: '看板報銷!', crash: 1,
+    reel: [[s5, '公園後面的里長辦公大樓,燈全亮了。\n「哪個里民這麼吵啊?」']],
+    meet: [
+      { who: 'boss', f: 0, t: '各位里民~我是你們最親切的里長!\n有事好好講嘛,要不要先喝杯茶?' }, { who: 'hero', face: 'judge', t: '罰單你吞掉,插隊你撐腰,\n噪音你還發獎金。' },
+      { who: 'boss', f: 5, t: '那叫選民服務!整個里都是我的!\n你一個里幹事,憑什麼管我?' }, { who: 'hero', face: 'grin', t: '憑我當了二十年里幹事。\n你那層金身,水柱一沖就掉漆。' },
+    ],
+    down: [
+      { who: 'boss', f: 4, t: '我辭職!我辭職就是了!\n停車場不蓋了,罰單我全部補繳!' }, { who: 'hero', face: 'judge', t: '還有呢?' },
+      { who: 'boss', f: 4, t: '還有…對不起…\n我會去排隊,會戒菸,會戴耳機…' }, { who: 'hero', face: 'grin', t: '很好。\n掃把在那邊,公園先掃三個月。' },
+    ],
+    tips: ['里長身上金光閃閃時,用水柱沖掉金身再轟他', '大聲公的聲波貼著地面,按空白鍵跳過去', '競選看板一面兩發重砲就爛,全打爛他就沒得躲'],
+  },
+  ending: [[s6, '從此以後,里長每天早上六點掃公園。\n阿嬤負責監工,一片落葉都不放過。'], [s7, '手機戴上耳機,隊伍排得筆直。\n我終於睡了一個完整的午覺。'], [s8, '……直到隔壁里打電話來。\n正義俠,下班時間不固定。']],
   cards: {
     phone: { t: '違規:手機開擴音', ok: '手機冒出一圈圈聲波', no: '戴耳機、靜音、摀嘴小聲講' },
     sing: { t: '違規:公共場所喧嘩', ok: '大聲唱歌、放重低音', no: '戴耳機跳舞的人' },

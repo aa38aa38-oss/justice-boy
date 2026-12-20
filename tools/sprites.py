@@ -8,7 +8,7 @@ from scipy import ndimage as nd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CELL, FOOT, TALL = 288, 14, 236  # 格子邊長、腳底離格底、站立身高(像素)
 NAMES = ['uncle', 'office', 'punk', 'worker', 'lolli', 'grandma', 'tea', 'phone', 'boss', 'driver', 'chef', 'vape', 'rider', 'grandpa', 'volunteer',
-  'boss2', 'sales', 'eater', 'intern', 'tourist', 'gym', 'lady', 'chief', 'squid', 'dogman', 'boss3', 'gamer', 'insure', 'dancer', 'quiet', 'video']
+  'boss2', 'sales', 'eater', 'intern', 'tourist', 'gym', 'lady', 'chief', 'squid', 'dogman', 'boss3', 'boss4', 'gamer', 'insure', 'dancer', 'quiet', 'video']
 ALONE = ['eater', 'lady', 'chief']  # 待機格只留人,丟出去的垃圾由遊戲產生
 
 def key(rgb):
@@ -61,7 +61,7 @@ for n in sys.argv[1:] or NAMES:
         if s is None: s = TALL / (b[3] - b[1])
         xs = np.where(a[b[1]:b[3]] > .6)[1]; cx = np.median(xs)   # 以身體重心置中
         cells.append(shrink(f, a, b, s, CELL, CELL, CELL / 2 - (cx - b[0]) * s, CELL - FOOT))
-    k = .105 if n == 'office' else .16; cells += [legs(cells[1], k), legs(cells[2], k)]
+    k = .105 if n in ('office', 'boss4') else .16; cells += [legs(cells[1], k), legs(cells[2], k)]
     sheet = np.zeros((CELL * 2, CELL * 4, 4), np.uint8)
     for i, c in enumerate(cells): sheet[i // 4 * CELL:(i // 4 + 1) * CELL, i % 4 * CELL:(i % 4 + 1) * CELL] = c.clip(0, 255)
     os.makedirs(f'{ROOT}/src/img', exist_ok=True)

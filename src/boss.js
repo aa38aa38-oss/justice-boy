@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { Person } from './people.js';
 import { flatMat, glowMat, toon } from './gfx.js';
-import { box, cyl, merge } from './geo.js';
+import { Batch, box, cyl, merge, plane } from './geo.js';
 import img1 from './img/boss.png';
 import img2 from './img/boss2.png';
 import img3 from './img/boss3.png';
+import img4 from './img/boss4.png';
+import { textSign } from './city.js';
 
 const WALK = 1, CRY = 4, RAGE = 5, V = new THREE.Vector3(), rnd = (a) => (Math.random() - .5) * 2 * a;
 const FLASH = new THREE.Color(0x6fb4ff), RED = new THREE.Color(0xff6a50);
@@ -14,7 +16,7 @@ class Boss extends Person {
   constructor(scene, o) { super(scene, { bad: 1, x: 0, z: 0, ...o }); this.hide(); }
   get alive() { return this.state === 'boss'; }
   get max() { return this.o.hp; }
-  get round() { return Math.min(1, (this.max - this.hp) / 3 | 0); } // 打掉一半血進入第二回合
+  get round() { return Math.min(1, (this.max - this.hp) / (this.max / 2) | 0); } // 打掉一半血進入第二回合
   hide() { this.state = 'off'; this.root.visible = false; this.hp = this.max; this.shield = 1; }
   enter() { this.pos.set(this.o.x, 0, this.o.z); this.root.visible = true; this.state = 'pose'; this.hp = this.max; this.shield = 1; this.stun = 0; this.act = 'move'; this.at0 = 0; this.cd = 1.6; this.n = 0; this.flash = 0; this.said = ''; this.judged = false; this.took = 0; this.bite = 0; this.skid = 0; }
   fight() { this.state = 'boss'; this.go('move'); }
@@ -28,7 +30,7 @@ class Boss extends Person {
     if (kind !== 1) return 'weak';
     this.hp--; this.took++; this.flash = 1; this.vel.set(dir.x * 1.6, 0, dir.z * 1.6);
     if (this.hp <= 0) { this.judged = true; super.hit(dir.x, dir.z, 8, false); return 'down'; }
-    if (this.took >= 3) this.recover();
+    if (this.took >= this.max / 2) this.recover();
     return 'hit';
   }
   update(dt, fx, eye) {
@@ -104,7 +106,7 @@ export class Boss2 extends Boss {
 const SPK = [[[-7, -73], [7, -73]], [[-8.6, -80], [8.6, -80], [0, -70]]];
 export class Boss3 extends Boss {
   constructor(scene) {
-    super(scene, { img: img3, hp: 6, x: 0, z: -80, h: 2.1, eyeY: 122, moves: ['ring', 'note', 'ring2'], lines: {
+    super(scene, { img: img3, hp: 4, x: 0, z: -80, h: 2.1, eyeY: 122, moves: ['ring', 'note', 'ring2'], lines: {
       ring: ['啊~~~~~~♪', '聽我的真音——!', '這個音,全里都聽得到!'], ring2: ['副歌來了——!', '再高八度!'], note: ['音符送給你!', '點歌!點你!', '安可!安可!'], shield: ['備用喇叭!推出來!', '表演還沒結束!'],
       stun: ['回授!回授啦!我的耳朵!', '吱——!誰把喇叭弄壞的!'], cry: ['我只是…想要有人聽我唱歌…嗚嗚!'], beat: ['我只是…想要有人聽我唱歌…嗚嗚!'] } });
     const on = merge([0, 1].map(i => cyl(.36 - i * .1, .3 - i * .08, .06, i ? 0x9fe9ff : 0xff5fa2, 0, i ? 1.62 : .72, .46, Math.PI / 2, 0, 0, undefined, 20))), body = merge([box(1.15, 2.1, .85, 0x2b2350, 0, 1.12, 0), box(1.22, .1, .92, 0xffc53a, 0, 2.2, 0), box(1.22, .12, .92, 0x4b4470, 0, .06, 0), cyl(.46, .46, .05, 0x6a6393, 0, .72, .43, Math.PI / 2, 0, 0, undefined, 20), cyl(.34, .34, .05, 0x6a6393, 0, 1.62, .43, Math.PI / 2, 0, 0, undefined, 20)]);
@@ -128,4 +130,57 @@ export class Boss3 extends Boss {
     if (act === 'note') { this.cell(RAGE); me.rotation.z = Math.sin(t * 12) * .06; if (a > .5 + this.n * .4 && this.n < 2 + k) { this.n++; fx.toss(this.at(90, 60).clone(), 'note', this, this.n > 1 ? 1.5 : 0); } if (a > 1.4 + k * .4) this.rest(1.5 - k * .3); }
   }
   aura(dt, fx) { this.wv = (this.wv || 0) - dt; const beat = this.wv < 0; if (beat) this.wv = .55; for (const q of this.parts) { if (!q.g.visible) continue; q.shake = Math.max(0, (q.shake || 0) - dt); if (q.hp > 0) { q.g.rotation.x = q.shake ? Math.sin(this.t * 50) * .03 : 0; q.c.scale.setScalar(1 + (this.wv > .35 ? .02 : 0)); if (beat) fx.wave(V.set(q.pos.x + Math.sin(q.g.rotation.y) * .6, 1.5, q.pos.z + Math.cos(q.g.rotation.y) * .6), 1, 1.7); } else { q.fall = Math.min(1, q.fall + dt * 2.4); q.g.rotation.x = -1.45 * q.fall * q.fall; if (Math.random() < dt * 5) fx.smoke(V.set(q.pos.x, .6, q.pos.z), 1.6); } } }
+}
+
+// ---------- 大結局 里長:前三關的招式全都會。先洗掉金身,再打爛競選看板 ----------
+const GOLD = new THREE.Color(0xffc21f);
+export class Boss4 extends Boss {
+  constructor(scene) {
+    super(scene, { img: img4, hp: 6, x: 0, z: -80, h: 2.25, eyeY: 120, moves: ['paper', 'butt', 'ring', 'charge'], lines: {
+      paper: ['公文給你!慢慢看!', '這個要蓋三十個章!', '退件!退件!再退件!'], butt: ['這包菸算我請的!', '里民福利,人人有份!'], ring: ['各位親愛的里民——!', '大聲公,最大聲!', '里長廣播!里長廣播!'], charge: ['里長先過!不用排隊!', '借過!我跑攤啦!', '讓開!我要剪綵!'],
+      shield: ['看板!把我的看板推出來!', '民調我第一名啦!'], gold: ['我有金身護體啦!', '面子!我還有面子!'], stun: ['我的金身!掉漆了!', '面子…我的面子啊!'], crash: ['哎唷!這誰放的!…喔,我放的。', '我的腰!叫救護車!插隊叫!'], cry: ['我辭職!我辭職就是了!嗚哇啊啊!'], beat: ['我辭職!我辭職就是了!嗚哇啊啊!'] } });
+    this.ghost = true; this.parts = ['拜託', '支持', '凍蒜'].map((s, i) => {
+      const g = new THREE.Group(), K = new Batch(), m = textSign(s, 110, 170, ['#c81e3a', '#1f58c8', '#0f7c50'][i], '#ffe36a', { v: 1, bw: 5 });
+      K.add(flatMat, box(1.16, 1.76, .1, 0xffc53a, 0, 1.3, 0), box(.09, .5, .09, 0x5a5080, 0, .22, 0), box(.8, .08, .5, 0x3a3364, 0, .04, 0)); K.add(m, plane(1.04, 1.64, 0, 1.3, .07), plane(1.04, 1.64, 0, 1.3, -.07, 0, Math.PI)); K.build(g); g.visible = false; scene.add(g);
+      return { g, hp: 0, pos: g.position, r: .62, h: 2.3, fall: 0 };
+    });
+  }
+  get live() { return this.parts ? this.parts.filter(q => q.hp > 0).length : 0; }
+  get status() { return this.act === 'stun' ? ['破綻!重砲轟他', 1] : this.round ? [`打爛競選看板 剩 ${this.live} 面`, 0] : ['金身護體:用水柱洗掉', 0]; }
+  get tips() { return this.round ? ['看板擋住了!先把看板打爛', '趁現在換重砲轟他!(Q)'] : ['金身太厚!先用水柱洗掉(Q)', '趁現在換重砲轟他!(Q)']; }
+  hide() { super.hide(); for (const q of this.parts || []) { q.g.visible = false; q.hp = 0; } }
+  enter() { this.hide(); super.enter(); this.spin = 0; this.ram = 0; }
+  recover() { this.go('shield'); this.say(this.round ? 'shield' : 'gold', 2.2); }
+  guard(kind) { if (kind === 1 || this.round) return 'block'; if (this.act !== 'shield') { this.shield -= 1 / 34; if (this.shield <= 0) this.down('stun'); } return 'wash'; }
+  struck(q, kind, fx) { // 競選看板被打
+    if (q.hp <= 0 || this.state !== 'boss') return; q.hp -= kind === 1 ? 2 : .16; q.shake = .25; this.shield = Math.max(0, this.parts.reduce((s, o) => s + Math.max(0, o.hp), 0) / 12);
+    if (q.hp <= 0) { q.hp = 0; fx.boom(q.pos); if (!this.live && this.act !== 'stun') this.down('stun'); }
+  }
+  play(act, a, k, dt, fx, go) {
+    const me = this.mesh, t = this.t;
+    if (act === 'shield') {
+      this.cell(0); me.scale.setScalar(1 + Math.sin(t * 30) * .01);
+      if (!k) this.shield = Math.min(1, this.shield + dt / 1.1);
+      else if (a > .6 && !this.n) { this.n = 1; this.shield = 1; for (const q of this.parts) { q.hp = 4; q.fall = 0; q.g.visible = true; for (let i = 0; i < 8; i++) fx.smoke(V.set(this.pos.x + rnd(1.8), Math.random() * 2, this.pos.z + rnd(1.8)), 2); } }
+      if (a > 1.3) this.rest(.9);
+    }
+    if (act === 'paper') { this.cell(RAGE); me.rotation.z = Math.sin(t * 16) * .05; if (a > .5 + this.n * .38 && this.n < 2 + k) { this.n++; fx.toss(this.at(80, 60).clone(), 'paper', this, this.n > 1 ? 1.4 : 0); } if (a > 1.4 + k * .4) this.rest(1.5 - k * .3); }
+    if (act === 'butt') { this.cell(0); if (a > .5 && !this.n) { this.n = 1; for (let i = 0; i < 2 + k; i++) fx.toss(this.at(80, 88).clone(), 'butt', this, i ? 3.2 : 0); } if (a > 1.2) this.rest(1.5 - k * .3); }
+    if (act === 'ring') { this.cell(0); me.scale.setScalar(1 + Math.sin(t * 34) * .015); if (a > .8 + this.n * .95 && this.n < 1 + k) { this.n++; fx.ring(this.pos.x, this.pos.z); } if (a > 1.5 + k * .95) this.rest(1.6 - k * .3); }
+    if (act === 'charge') {
+      if (this.rush(a, k, dt, fx, go, 8.6 + k)) { fx.crash(this.pos); if (!k) this.shield = Math.max(0, this.shield - .5); if (this.shield <= 0) this.down('crash'); else { this.say('crash', 2); this.rest(1.6); } } else if (a > 2.4) this.rest(1.3);
+    }
+  }
+  update(dt, fx, eye) {
+    super.update(dt, fx, eye); if (this.state === 'off') return; const p = this.pos; this.spin += dt * 1.25; this.ram -= dt;
+    if (this.state === 'pose' || !this.round && this.state === 'boss' && this.act !== 'stun' && this.act !== 'charge') this.mesh.material.color.lerp(GOLD, .62 * Math.max(0, this.shield));
+    this.parts.forEach((q, i) => {
+      if (!q.g.visible) return; const a = this.spin + i * 2.094;
+      if (q.hp > 0 && this.state === 'boss') { // 繞著里長轉
+        q.pos.set(p.x + Math.cos(a) * 1.9, 0, p.z + Math.sin(a) * 1.9); q.shake = Math.max(0, (q.shake || 0) - dt); q.g.rotation.set(0, Math.PI / 2 - a, q.shake ? Math.sin(this.t * 50) * .06 : 0);
+        if (this.ram <= 0 && Math.hypot(q.pos.x - eye.x, q.pos.z - eye.z) < .8) { this.ram = 1.4; fx.hurt(5, this, '被看板搧到!'); }
+      } else { q.fall = Math.min(1, q.fall + dt * 2.6); q.g.rotation.x = -1.5 * q.fall * q.fall; }
+    });
+  }
+  aura(dt, fx) { if (!this.round && this.shield > 0 && Math.random() < dt * 55 * this.shield) { const q = Math.random() * 6.28; fx.gold(V.set(this.pos.x + Math.cos(q) * .7, .1 + Math.random() * 1.9, this.pos.z + Math.sin(q) * .7)); } }
 }

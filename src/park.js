@@ -60,6 +60,12 @@ export function buildPark(scene) {
   for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) tree(s * (ARENA + 1.3), END - 3 - i * 4.8, 1.3, false); for (let i = 0; i < 8; i++) F(box(.06, 1, 2.8, 0x8f98c0, s * (ARENA + .1), .6, END - 1.6 - i * 2.9), box(.1, .08, 2.8, 0xffc53a, s * (ARENA + .1), 1.1, END - 1.6 - i * 2.9)); }
   for (const s of [-1, 1]) F(box(4.4, 1.1, .12, 0x8f98c0, s * 10.9, .6, END - .1), box(4.4, .1, .16, 0xffc53a, s * 10.9, 1.15, END - .1));
   for (const [x, z] of [[-5, -68], [5, -68], [-4.6, -77.5], [4.6, -77.5]]) { F(box(1.5, .9, 1, 0x3a2a78, x, .45, z), box(1.56, .08, 1.06, 0x9aa4d0, x, .9, z), box(.1, .5, .9, 0xffc53a, x - .5, .45, z)); solid(x, z, 1.5, 1); }
+  // ---------- 舞台後方:里長辦公大樓(大結局的主人) ----------
+  const TZ = -101, win = glowTex(canvasTex(260, 190, (g) => { const f = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }; f('#e0a82c', 0, 0, 260, 190); for (let j = 0; j < 5; j++) { f('#fff0a0', 0, j * 38, 260, 3); f('#b0741c', 0, j * 38 + 34, 260, 4); for (let i = 0; i < 9; i++) { const on = (i * 3 + j * 5) % 7; f('#7a4a1c', 6 + i * 28, j * 38 + 7, 24, 25); f(on > 1 ? '#fff6c8' : '#5a3a78', 8 + i * 28, j * 38 + 9, 20, 21); f('#ffffff', 8 + i * 28, j * 38 + 9, 6, 8); } } }), .8);
+  F(box(27, 25, 6, 0xd79a24, 0, 12.5, TZ - 3.1), box(29, .8, 7.4, 0xffe07a, 0, 25.2, TZ - 3), box(20, 3, 5, 0xc81e3a, 0, 27, TZ - 3), box(23, .7, 6.4, 0xffe07a, 0, 28.7, TZ - 3)); for (const x of [-13.6, -6.6, 6.6, 13.6]) F(cyl(.55, .65, 25, 0xffe9a0, x, 12.5, TZ + .3, 0, 0, 0, undefined, 12));
+  B.add(win, plane(26, 18, 0, 14.5, TZ)); B.add(textSign('里長辦公大樓', 420, 84, '#c01f48', '#ffe36a', { bw: 6, k: 1 }), plane(17, 3.4, 0, 22.4, TZ + 1.2)); F(box(17.5, 3.9, .5, 0xffd23a, 0, 22.4, TZ + .8));
+  for (const [x, a, c] of [[-10, '服務里民', '#1f58c8'], [10, '連任十屆', '#0f7c50']]) B.add(textSign(a, 70, 250, c, '#ffffff', { v: 1, bw: 4 }), plane(2.3, 7.2, x, 15.7, TZ + 1.1));
+  for (let i = 0; i < 9; i++) { const x = -12 + i * 3; G(ball(.5, .6, .5, 0xff4a3a, x, 19.6, TZ + 1.6, undefined, 9)); F(cyl(.2, .2, .2, 0xffd23a, x, 20.3, TZ + 1.6)); }
   B.build(scene);
 
   // ---------- 圍籬(達標後打開) ----------
