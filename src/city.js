@@ -6,7 +6,11 @@ import { Batch, box, cyl, ball, plane, loft, tube, newId, place, tag } from './g
 const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
 const R = rng(2024), pick = (a) => a[R() * a.length | 0];
 const glowTex = (t, k = .95) => toon({ map: t, emissiveMap: t, emissive: new THREE.Color(k, k, k), color: 0x555555 });
-const WALL = 6.7, UP = 4.25, FLOOR = 3, U = 5, N = 22, Z0 = 25;
+const WALL = 6.7, UP = 4.25, FLOOR = 3, U = 5, N = 20, Z0 = 25;
+// 可走區域 [x0, x1, z0, z1]:老街、右巷(餐廳後門)、左巷(娃娃機)、盡頭廟埕
+const ALLEYS = [{ s: 1, i: 7, z: -12.5, end: 24 }, { s: -1, i: 13, z: -42.5, end: 22 }], END = -75, PLAZA = 12.8, BACK = -95.2;
+const ZONES = [[-6.5, 6.5, END - 2, 23.8], [-PLAZA, PLAZA, BACK, END], ...ALLEYS.map(a => a.s > 0 ? [3, a.end, a.z - 2.4, a.z + 2.4] : [-a.end, -3, a.z - 2.4, a.z + 2.4])];
+export const isOpen = (x, z, r = 0) => ZONES.some(q => x > q[0] + r && x < q[1] - r && z > q[2] + r && z < q[3] - r);
 
 // ---------- 貼圖 ----------
 function noise(g, w, h, cols, n, s = 1) {
@@ -195,8 +199,8 @@ export function buildCity(scene) {
   const flat = (m, w, h, x, z, y = .012) => B.add(m, place(plane(w, h, 0, 0, 0, -Math.PI / 2), x, y, z));
   const white = toon({ color: 0xf4ecdf }), red = toon({ color: 0xe8364e });
   white.userData.noCast = red.userData.noCast = true;
-  for (let z = 14; z > -84; z -= 5) flat(white, .13, 2.4, 0, z);
-  for (const s of [-1, 1]) { flat(red, .12, 110, s * 2.9, -30); flat(white, .07, 110, s * 2.72, -30); }
+  for (let z = 14; z > -72; z -= 5) flat(white, .13, 2.4, 0, z);
+  for (const s of [-1, 1]) { flat(red, .12, 99, s * 2.9, -25); flat(white, .07, 99, s * 2.72, -25); }
   for (let i = 0; i < 9; i++) flat(white, .5, 3, -3.6 + i * .9, -14.5, .016);
   flat(decal(128, 220, (g) => {
     g.fillStyle = '#f4ecdf'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 124px ${FONT}`;
@@ -210,7 +214,7 @@ export function buildCity(scene) {
   const facades = WALLS.flatMap((p, i) => [facade(p, i % 3), facade(p, i % 3)]);
   const shops = [
     ['noodle', '跪地牛肉麵', '#b5172e', '#ffe36a', '哭著也要吃完'], ['tea', '龜速手搖飲', '#118a74', '#fff3b8', '水量加大免費'],
-    ['store', '正義便利店', '#f2fbf4', '#16955a', '二十四小時不打烊'], ['barber', '阿正理髮廳', '#253a9c', '#ffd9ea', ''],
+    ['store', '正義便利店', '#f2fbf4', '#16955a', '二十四小時不打烊'], ['barber', '阿龜理髮廳', '#253a9c', '#ffd9ea', ''],
     ['shutter', '吉屋出租', '#ded2b8', '#c32645', ''], ['hardware', '不二心五金行', '#ffc21f', '#c01f3c', '水管 接頭 批發'],
     ['temple', '福氣香舖', '#8e1330', '#ffcf4f', '金紙 香 蠟燭'], ['tea', '好喝到哭', '#ff5a8c', '#fff6cf', '芋圓仙草豆花'],
     ['noodle', '阿嬤滷肉飯', '#e8641b', '#fff5cc', '祖傳五十年'],
@@ -234,10 +238,11 @@ export function buildCity(scene) {
     { const u = walk.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 2.2, u.getY(i) * 78); }
     B.add(tileM, place(walk, s * 5.5, .16, Z0 - N * U / 2));
     F(box(.18, .16, N * U, 0xd9c7d4, s * 4.02, .08, Z0 - N * U / 2));
-    solid(s * (WALL + .5), -30, 1, 120);
     for (let i = 0; i < N; i++) {
       const z = Z0 - i * U - U / 2, pz = z + U / 2, face = -s * Math.PI / 2;
       const sh = shops[(si += s > 0 ? 4 : 5) % shops.length], wi = (i * 5 + (s > 0 ? 3 : 0)) % facades.length, wall = facades[wi], pal = WALLS[wi >> 1];
+      const gap = ALLEYS.some(a => a.s === s && a.i === i);
+      if (gap) { F(box(.5, 3.3, .42, pal[0], s * 4.5, 1.8, pz), box(.54, .5, .46, pal[1], s * 4.5, .4, pz)); solid(s * 4.5, pz, .5, .42); continue; }
       B.add(sh.front, plane(U, 3.3, s * WALL, 1.8, z, 0, face));
       F(box(.5, 3.3, .42, pal[0], s * 4.5, 1.8, pz), box(.54, .5, .46, pal[1], s * 4.5, .4, pz), box(2.5, .12, U, 0xb59bc0, s * 5.5, 3.42, z));
       solid(s * 4.5, pz, .5, .42);
@@ -288,9 +293,10 @@ export function buildCity(scene) {
       if (fl > 2 && R() < .6) add(8.4 + R(), -1.6);
     }
   }
+  for (const s of [-1, 1]) { F(box(.5, 3.3, .42, 0xe9c9a8, s * 4.5, 1.8, END)); solid(s * 4.5, END, .5, .42); }
+  backAlleys(); plaza();
   // 起點後方的橫街
   for (let i = -3; i < 3; i++) for (let k = 0; k < 4; k++) B.add(facades[(i + 9) % facades.length], plane(U, FLOOR, i * U + 2.5, 1.5 + k * FLOOR, 24, 0, Math.PI));
-  solid(0, 24.5, 30, 1);
 
   // ---------- 機車陣 ----------
   const cols = [0xe8394f, 0x2f8fe0, 0xf6f0e4, 0xffb52e, 0x2fb094, 0x4a3f78, 0xff7fb2];
@@ -298,10 +304,11 @@ export function buildCity(scene) {
     for (let i = 0; i < n; i++) { const a = -s * Math.PI / 2 + s * .22 + (R() - .5) * .12; for (const g of scooter(pick(cols))) F(place(g, s * 3.42, 0, z - i * .78, 0, a)); }
     solid(s * 3.42, z - (n - 1) * .39, 1.5, n * .78);
   };
-  park(1, 1.5, 5); park(-1, -6.5, 4); park(1, -19, 5); park(-1, -19, 5); park(1, -33, 4); park(-1, 9, 4);
+  park(1, 1.5, 5); park(-1, -6.5, 4); park(1, -19, 5); park(-1, -19, 5); park(1, -33, 4); park(-1, 9, 4); park(-1, -54, 4); park(1, -62, 4);
+  taxi(3.15, -40.5); teaTable(2.9, -52.4);
 
   // ---------- 電線桿與電線 ----------
-  const PZ = [8, -10, -31, -52, -70];
+  const PZ = [8, -16.5, -34, -52, -70];
   PZ.forEach((z, i) => {
     const x = -3.85;
     F(cyl(.12, .17, 10, 0xa596ad, x, 5, z), box(1.9, .1, .1, 0x5a4b7c, x + .2, 9.2, z), box(1.5, .1, .1, 0x5a4b7c, x + .2, 8.5, z), cyl(.26, .26, .8, 0x8d93b8, x + .42, 7.3, z), cyl(.28, .28, .08, 0x5a5f8c, x + .42, 7.72, z));
@@ -337,7 +344,7 @@ export function buildCity(scene) {
     const f = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     f('#f08a2c', 0, 0, 16, 16); f('#ffb84a', 2, 0, 4, 16); f('#b84a2c', 11, 0, 5, 16); f('#8c3038', 0, 14, 16, 2);
   }, { repeat: true }) });
-  const roof = (y, w, d, h, lift) => {
+  const roof = (y, w, d, h, lift, A = -27) => {
     const p = [], uv = [], ix = [], nx = 28, nv = 6, up = (u) => Math.pow(Math.abs(u), 3.2) * lift;
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nv; j++) {
       const u = i / nx * 2 - 1, v = j / nv * 2 - 1;
@@ -393,8 +400,8 @@ export function buildCity(scene) {
     cyl(.07, .07, .42, 0xffd04a, hy[0], .42, hy[1], 0, 0, Math.PI / 2), cyl(.08, .08, .3, 0xffd04a, hy[0], .42, hy[1], Math.PI / 2));
   solid(hy[0], hy[1], .4, .4);
   for (const [x, z] of [[-2.3, -14], [-2.5, -15.2], [2.5, -23.5], [-2.6, 5]]) F(cyl(.04, .2, .62, 0xff6a2c, x, .34, z), cyl(.1, .135, .13, 0xfff4e4, x, .4, z), box(.46, .05, .46, 0xff6a2c, x, .03, z));
-  for (const s of [-1, 1]) for (let z = 18; z > -60; z -= 5) {
-    const zz = z + (R() - .5) * 2, x = s * 4.45, r = R();
+  for (const s of [-1, 1]) for (let z = 18; z > -73; z -= 5) {
+    const zz = z + (R() - .5) * 2, x = s * 4.45, r = R(); if (ALLEYS.some(a => a.s === s && Math.abs(zz - a.z) < 3)) continue;
     if (r < .5) {
       F(cyl(.22, .16, .34, pick([0xc8643e, 0x3f7fb8, 0xd8c8b0]), x, .33, zz));
       for (let k = 0; k < 6; k++) F(ball(.15 + R() * .08, .19 + R() * .14, .15 + R() * .08, pick([0x3f9a5a, 0x58b45c, 0x2d7a60, 0x84cc5c]), x + (R() - .5) * .28, .62 + R() * .42, zz + (R() - .5) * .28, undefined, 7));
@@ -406,6 +413,88 @@ export function buildCity(scene) {
     }
   }
 
+  temple();
   B.build(scene);
   return { col, hydrant: hy };
+
+  // ---------- 兩條後巷 ----------
+  function backAlleys() {
+    const back = shopFront('shutter');
+    for (const { s, z, end } of ALLEYS) {
+      const L = end - WALL, n = Math.ceil(L / U);
+      for (const q of [-1, 1]) for (let k = 0; k < n; k++) {
+        const x = s * (WALL + U * (k + .5)), wz = z + q * 2.45, ry = q > 0 ? Math.PI : 0, m = facades[(k * 3 + (q > 0 ? 2 : 7) + (s > 0 ? 0 : 5)) % facades.length];
+        B.add(k % 2 ? back : facades[(k + 4) % facades.length], plane(U, 3.4, x, 1.7, wz, 0, ry));
+        for (let y = 0; y < 3; y++) B.add(m, plane(U, FLOOR, x, 4.9 + y * FLOOR, wz, 0, ry));
+        F(box(U, .22, .3, 0xb59bc0, x, 3.42, wz - q * .1));
+        const ax = x + (R() - .5) * 2; F(box(.8, .55, .5, 0xdcd8e6, ax, 4.3, wz - q * .28), cyl(.2, .2, .03, 0x4b4470, ax, 4.3, wz - q * .54, Math.PI / 2), tube([ax + 1.2, 0, wz - q * .12], [ax + 1.2, 9, wz - q * .12], .06, 0x9a7fa4));
+        if (k % 2 === 0) { F(box(.3, .1, .5, 0x4b4470, x, 3.15, wz - q * .3)); G(box(.24, .05, .4, 0xfff2b0, x, 3.08, wz - q * .3, 0, 0, 0, 0)); }
+      }
+      for (let y = 0; y < 4; y++) B.add(facades[(y + 3) % facades.length], plane(U, y ? FLOOR : 3.4, s * end, y ? 1.9 + y * FLOOR : 1.7, z, 0, -s * Math.PI / 2));
+      for (let k = 0; k < 4; k++) F(tube([s * (9 + k * 3.4), 5.6 + (k % 2) * .5, z - 2.4], [s * (9.6 + k * 3.4), 5.5, z + 2.4], .02, 0x2b2250)); // 曬衣繩與衣服
+      for (let k = 0; k < 5; k++) F(box(.6, .75, .04, pick([0xe8394f, 0x5ad1c8, 0xffd04a, 0xf4f0e4, 0x7a8bff]), s * (9.2 + (k % 2) * 3.4), 5.15, z - 1.6 + k * .8, 0, Math.PI / 2));
+    }
+    { // 右巷:餐廳後門
+      const z = -12.5; B.add(textSign('跪地牛肉麵 後門', 200, 44, '#b5172e', '#ffe36a'), plane(3, .66, 13.2, 2.75, z - 2.38));
+      for (let k = 0; k < 3; k++) F(place(loft([[0, .19, .19], [.75, .19, .19], [.85, .12, .12], [.95, .12, .12]], 0x8fa4c8, undefined, 12), 10.4 + k * .46, 0, z - 2.05));
+      F(box(1.1, 1, .8, 0x2fa08a, 18.6, .5, z + 1.9), box(1.16, .08, .86, 0x237a72, 18.6, 1.04, z + 1.9)); solid(18.6, z + 1.9, 1.2, .9);
+      for (let k = 0; k < 4; k++) F(ball(.3, .26, .28, 0x3a3364, 17.2 - (k % 3) * .42, .24 + (k > 2 ? .3 : 0), z + 2));
+      for (let k = 0; k < 3; k++) F(box(.5, .34, .4, pick([0xe8394f, 0x3f7fb8, 0xffc53a]), 8.6, .18 + k * .35, z + 2));
+      solid(10.9, z - 2.05, 1.5, .45); solid(8.6, z + 2, .6, .5);
+    }
+    { // 左巷:夾娃娃機
+      const z = -42.5, scr = ['#ff5fa2', '#5ad1ff', '#ffd04a', '#8be06a'].map((c, i) => glowTex(canvasTex(48, 64, (g) => { g.fillStyle = '#20183e'; g.fillRect(0, 0, 48, 64); g.fillStyle = c; g.fillRect(0, 0, 48, 10); g.fillStyle = '#e8fbff'; g.fillRect(3, 12, 42, 50); for (let k = 0; k < 16; k++) { g.fillStyle = ['#ff8ac0', '#ffd04a', '#7a8bff', '#8be06a', '#ff9b54'][(k + i) % 5]; g.fillRect(4 + (k % 5) * 8, 54 - (k / 5 | 0) * 8, 7, 7); } g.fillStyle = '#6a6393'; g.fillRect(23, 12, 2, 12); g.fillRect(19, 24, 10, 2); }), .85));
+      for (let k = 0; k < 4; k++) { const x = -10.2 - k * 1.15; F(box(1, 2, .8, [0xe0307e, 0x2f8fe0, 0xffb52e, 0x2fb094][k], x, 1, z - 1.98)); B.add(scr[k], plane(.86, 1.15, x, 1.32, z - 1.57)); F(box(.86, .12, .2, 0xf6f0e4, x, .68, z - 1.5), ball(.05, .05, .05, 0xff3b4e, x - .2, .78, z - 1.48)); }
+      solid(-11.95, z - 1.98, 4.6, .85); B.add(textSign('夾娃娃 保證取物', 200, 44, '#6a1fb8', '#7dfcff'), plane(3.6, .8, -11.9, 2.65, z - 2.36));
+      for (let k = 0; k < 2; k++) { F(box(.55, .36, .5, 0xd09a62, -18 - k * .5, .18 + k * .36, z + 1.9)); } solid(-18.3, z + 1.9, 1.2, .6);
+    }
+  }
+  function taxi(x, z) {
+    const id = newId(), y0 = 0xffc21f, dk = 0x2b2547, gl = 0x5a78b8;
+    F(box(1.62, .5, 4.1, y0, x, .56, z, 0, 0, 0, id), box(1.5, .14, 4.25, dk, x, .34, z), box(1.36, .5, 2, gl, x, 1.05, z + .15, 0, 0, 0, id), box(1.4, .09, 1.85, y0, x, 1.33, z + .15, 0, 0, 0, id), box(.6, .16, .24, 0xfff6e0, x, 1.45, z + .1));
+    for (const a of [-1, 1]) { for (const b of [-1.3, 1.3]) F(cyl(.33, .33, .22, dk, x + a * .74, .33, z + b, 0, 0, Math.PI / 2, undefined, 14), cyl(.17, .17, .24, 0xc9c6dc, x + a * .74, .33, z + b, 0, 0, Math.PI / 2, undefined, 10)); F(box(.06, .5, .1, y0, x + a * .68, 1.05, z + .15)); G(box(.3, .13, .04, 0xfff3c4, x + a * .55, .62, z - 2.06), box(.3, .12, .04, 0xff3b4e, x + a * .55, .64, z + 2.06)); }
+    solid(x, z, 1.7, 4.2);
+  }
+  function teaTable(x, z) {
+    F(cyl(.42, .42, .05, 0x8a4a38, x, .62, z, 0, 0, 0, undefined, 16), cyl(.07, .12, .6, 0x5a3030, x, .3, z), ball(.13, .11, .13, 0x9c4a34, x, .74, z), cyl(.04, .03, .07, 0xf4e8d4, x + .22, .68, z + .1), cyl(.04, .03, .07, 0xf4e8d4, x - .2, .68, z + .14));
+    for (const a of [-.75, .7]) F(cyl(.18, .16, .42, 0xc86a4a, x + a, .21, z + .25)); solid(x, z, .9, .9);
+  }
+  // ---------- 盡頭廟埕 ----------
+  function plaza() {
+    const g = plane(PLAZA * 2 + .6, END - BACK + 2, 0, 0, 0, -Math.PI / 2); { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 9, u.getY(i) * 7); }
+    B.add(toon({ map: floorTile(), color: 0xd8c8e0 }), place(g, 0, .02, (END + BACK) / 2 - 1));
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const z = END - U * (i + .5), x = s * (PLAZA + .15), face = -s * Math.PI / 2, sh = shops[(i * 2 + (s > 0 ? 1 : 5)) % shops.length], m = facades[(i * 5 + (s > 0 ? 1 : 6)) % facades.length];
+        B.add(sh.front, plane(U, 3.3, x, 1.65, z, 0, face)); B.add(sh.sign, plane(U - .35, 1.12, x - s * .25, 3.95, z, 0, face)); F(box(.2, 1.22, U - .22, 0x40305f, x - s * .12, 3.95, z), box(.4, .4, U, 0xf7dfc0, x, 10.6, z));
+        for (let k = 0; k < 2; k++) B.add(m, plane(U, FLOOR, x, 6 + k * FLOOR, z, 0, face));
+      }
+      for (let k = 0; k < 4; k++) B.add(facades[(k + 8) % facades.length], plane(PLAZA - 6.4, k ? FLOOR : 3.4, s * (PLAZA + 6.6) / 2, k ? 1.9 + k * FLOOR : 1.7, END + .02, 0, Math.PI));
+    }
+    // 辦桌:打頭目時的掩體
+    for (const [x, z] of [[-7, -82], [7, -81], [-7.6, -91], [7.4, -90.5]]) {
+      F(cyl(.95, .95, .07, 0xe02a3c, x, .78, z, 0, 0, 0, undefined, 20), cyl(.97, .99, .3, 0xff6a7a, x, .62, z, 0, 0, 0, undefined, 20), cyl(.12, .3, .6, 0x5a3048, x, .3, z), cyl(.3, .22, .14, 0xf4f0ff, x, .88, z), ball(.1, .16, .1, 0x2fa06a, x + .45, .92, z + .2));
+      for (let k = 0; k < 5; k++) { const a = k * 1.256 + .4; F(cyl(.17, .19, .44, 0xe8394f, x + Math.cos(a) * 1.35, .22, z + Math.sin(a) * 1.35)); } solid(x, z, 1.7, 1.7);
+    }
+    // 大香爐
+    F(place(loft([[0, .7, .7], [.12, .7, .7], [.2, .45, .45], [.5, .5, .5], [.75, .95, .95], [1.15, 1.05, 1.05], [1.25, 1.12, 1.12], [1.32, .95, .95]], 0xc9862e, undefined, 20), 0, 0, -86.5), cyl(.94, .94, .03, 0x8a7a88, 0, 1.31, -86.5, 0, 0, 0, undefined, 20));
+    for (const q of [-1, 1]) F(tube([q * 1, 1.15, -86.5], [q * 1.25, 1.65, -86.5], .07, 0xffc53a), tube([q * 1.25, 1.65, -86.5], [q * .95, 1.6, -86.5], .06, 0xffc53a));
+    for (let k = 0; k < 9; k++) { const a = k * 2.4, x = Math.cos(a) * .1 * Math.sqrt(k) * 2, z = -86.5 + Math.sin(a) * .1 * Math.sqrt(k) * 2; F(tube([x, 1.3, z], [x * 1.2, 1.95, z], .015, 0xb8264a)); G(box(.035, .035, .035, 0xff8a3c, x * 1.2, 1.97, z, 0, 0, 0, 0)); }
+    solid(0, -86.5, 2, 2);
+  }
+  function temple() {
+    const z = BACK, w = 15, rc = 0xd2283c, wall = glowTex(canvasTex(300, 92, (g) => {
+      const f = (c, x, y, a, b) => { g.fillStyle = c; g.fillRect(x, y, a, b); }; f('#7a1f38', 0, 0, 300, 92);
+      for (let i = 0; i < 300; i += 10) for (let y = (i / 10 % 2) * 4; y < 92; y += 8) f('#8c2a42', i, y, 9, 3);
+      for (const x of [40, 116, 192]) { f('#ffc53a', x - 3, 8, 74, 84); f('#b01c34', x, 11, 33, 81); f('#b01c34', x + 35, 11, 33, 81); for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) f('#ffd35a', x + 4 + c * 11 + (c > 2 ? 2 : 0), 18 + r * 11, 3, 3); }
+      for (const x of [8, 268]) { f('#ffd35a', x, 20, 24, 34); f('#3a1230', x + 3, 23, 18, 28); for (let k = 0; k < 4; k++) f('#ffd35a', x + 6 + k * 4, 23, 1, 28); }
+    }), .55);
+    F(box(26, 3.2, .4, 0xc97a63, 0, 1.6, z - 2.4), box(26.4, .3, .7, 0xf08a2c, 0, 3.3, z - 2.4), box(w + 1.6, .42, 3.4, 0xd8cfe0, 0, .21, z - .6), box(w + .8, .2, .5, 0xb9aec8, 0, .1, z + 1.3));
+    B.add(wall, plane(w, 4.4, 0, 2.6, z - 1.9));
+    for (const x of [-6.6, -2.5, 2.5, 6.6]) F(cyl(.27, .3, 4.3, rc, x, 2.55, z + .5, 0, 0, 0, undefined, 16), cyl(.38, .46, .34, 0xd8cfe0, x, .55, z + .5), cyl(.32, .32, .16, 0xffc53a, x, 4.55, z + .5));
+    F(box(w + .4, .5, .4, 0x1f7f86, 0, 4.85, z + .5), box(w + .4, .14, .5, 0xffc53a, 0, 5.15, z + .5), box(8, 1.5, .4, rc, 0, 7.3, z - .6));
+    roof(5.3, w + 2.6, 4.6, 1.5, 1.3, z - .4); roof(8, 9.6, 3.2, 1.2, 1, z - .6); F(ball(.3, .3, .3, 0xff5a3c, 0, 9.7, z - .6));
+    B.add(textSign('福德宮', 200, 70, '#173a8c', '#ffd75a', { border: '#ffc53a', bw: 5, sh: '#0008' }), plane(3.6, 1.2, 0, 7.35, z - .36));
+    for (const x of [-4.55, 0, 4.55]) { G(place(loft([[-.34, .14, .14, 0, 0, 0xc01836], [-.2, .32, .32, 0, 0, 0xe02a3c], [0, .38, .38, 0, 0, 0xff5a44], [.2, .32, .32, 0, 0, 0xe02a3c], [.34, .14, .14, 0, 0, 0xc01836]], 0xff4040, undefined, 12), x, 4.05, z + .7)); F(cyl(.16, .16, .08, 0xffcf4a, x, 4.42, z + .7), cyl(.16, .16, .08, 0xffcf4a, x, 3.68, z + .7), tube([x, 4.4, z + .7], [x, 4.8, z + .7], .02, 0x3a2350)); }
+  }
 }

@@ -7,7 +7,7 @@ from scipy import ndimage as nd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CELL, FOOT, TALL = 288, 14, 236  # 格子邊長、腳底離格底、站立身高(像素)
-NAMES = ['uncle', 'office', 'punk', 'worker', 'lolli', 'grandma', 'tea', 'phone']
+NAMES = ['uncle', 'office', 'punk', 'worker', 'lolli', 'grandma', 'tea', 'phone', 'boss', 'driver', 'chef', 'vape', 'rider', 'grandpa', 'volunteer']
 
 def key(rgb):
     f = rgb.astype(np.float32); r, g, b = f[..., 0], f[..., 1], f[..., 2]
