@@ -1,0 +1,13 @@
+{
+  "name": "justice-hero",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --outfile=game.js",
+    "dev": "esbuild src/main.js --bundle --format=iife --outfile=game.js --servedir=. --serve=5188"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
