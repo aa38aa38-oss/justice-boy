@@ -101,6 +101,7 @@ const CAST = [
 export default {
   no: 2, name: '正義夜市', goal: '制裁:插隊、亂丟垃圾、抽菸', careful: '乖乖排隊、抽號碼牌、在吸菸區的不算', quota: 5, sniff: '那邊有人沒規矩', done: '正義夜市 隊伍排得整整齊齊',
   build: buildMarket, cast: CAST, Boss: Boss2, bossName: '插隊大媽', gateName: '舞台廣場', gateSub: '大媽就在裡面', gateWait: '垃圾山擋路!', gateGo: '垃圾車來收了!去後面的舞台廣場',
+  radio: [[6.2, -8, 'video', .5], [-6.2, -36, 'song', .4], [6.2, -50, 'video', .5]], // 攤販老闆在滑手機
   spawn: [0, 10.5], gate: -56, enter: -63.5, bossAt: [0, -65], arena: -62, back: -62.6,
   env: { fog: [0x2c1a62, 24, 105], hemi: [0xb79cf4, 0x7a3f9a, 1.75], sun: [0x8fa4ff, 1.15], at: [-12, 30, 12], sky: [.3, .26, .55], gun: '#d6c4f4' },
   junk: [['cup', 2.2, -3], ['stick', -2.4, -9], ['cup', -3.4, -17], ['can', 3.6, -19], ['stick', 2.6, -26], ['cup', -2.6, -36], ['can', -3.8, -43], ['cup', 3.4, -47], ['stick', 1.2, -53], ['cup', -1.4, -54], ['can', .4, -55], ['stick', -3, -52]],

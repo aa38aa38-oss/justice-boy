@@ -10,6 +10,7 @@ import { Boss1 } from './boss.js';
 export default {
   no: 1, name: '正義老街', goal: '制裁:抽菸、亂丟菸蒂、電子煙', careful: '棒棒糖、熱茶、拜拜的香不算', quota: 5, sniff: '那邊有菸味', done: '正義老街 可以正常呼吸了',
   build: buildCity, cast: CAST, Boss: Boss1, bossName: '菸霸阿北', gateName: '廟埕', gateSub: '源頭就在裡面', gateWait: '濃煙擋路!', gateGo: '前往街尾的廟埕!', gateSmoke: true,
+  radio: [[-6.9, -9, 'video', .45], [6.9, -40, 'song', .4], [-6.9, -60, 'video', .45]], // 店裡傳出來的手機聲
   spawn: [.2, 5.2], gate: -73.4, enter: -78.4, bossAt: [0, -79.2], arena: -76.5, back: -77, lane: true, curb: true,
   env: { fog: [0xd0589f, 26, 120], hemi: [0xe69bea, 0x6a48a8, 2.1], sun: [0xffd0a4, 2.75], at: [-17, 27, 24], sky: [1, 1, 1], gun: null },
   junk: [[-1.5, -35.2], [-1.9, -35.1], [-1.2, -36], [-2.1, -36.3], [1, -38.2], [.8, -39], [1.2, -37.8], [-1.8, -60], [-1.6, -61], [-2, -4.2], [2.1, -10.2]].map(q => ['butt', ...q]),

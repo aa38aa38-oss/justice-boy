@@ -67,8 +67,8 @@ export class Person {
       if (tip && !back && Math.random() < dt * 8) fx.smoke(at(tip[0], tip[1]), o.faint ? .4 : .75, new THREE.Vector3(rx * (tip[0] < 144 ? -.15 : .15), .45, 0));
       if (o.puff && !back && t * .28 % 1 < .13 && Math.random() < dt * 26) fx.smoke(at(152, 100), .9 * (o.fat || 1), new THREE.Vector3(rx * .9 + V.x * .3, .25, rz * .9 + V.z * .3));
       if (o.litter && (this.drop -= dt) < 0) { this.drop = 4.5 + Math.random() * 4; if (dist < 26) { fx.junk(o.junk || 'butt', at(o.litter[0], o.litter[1]), new THREE.Vector3(-rx * 1.5 + V.x * .7, 1.5, -rz * 1.5 + V.z * .7)); if (dist < 9) this.say('drop', 2); } }
-      if (o.noise) { // 手機開擴音:一陣一陣冒出聲波
-        this.nz -= dt; const c = (t + this.H * 9) % 7; if (!back && c < 5.4 && this.nz < 0) { this.nz = .5; if (dist < 30) fx.wave(at(o.noise[0], o.noise[1]), o.noise[3] || .62); if (dist < 13) fx.blare(o.noise[2], 1 - dist / 13, this); }
+      if (o.noise) { // 手機開擴音:一直冒出聲波
+        this.nz -= dt; if (!back && this.nz < 0) { this.nz = .5; if (dist < 30) fx.wave(at(o.noise[0], o.noise[1]), o.noise[3] || .62); }
       }
       if (o.dance) { me.position.y = Math.abs(Math.sin(t * 5)) * .07; me.rotation.z = Math.sin(t * 5) * .06; }
       if (!(this.shove > 0) && (this.talk -= dt) < 0) { this.talk = 8 + Math.random() * 9; if (dist < 9) this.say('idle', 3); }

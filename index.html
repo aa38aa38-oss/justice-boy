@@ -29,7 +29,7 @@ canvas{position:fixed;left:0;top:0;image-rendering:pixelated;display:block;touch
 #quit{width:100%;margin-top:8px;padding:9px;font:inherit;border:2px solid #4f86ee;background:none;color:#fff;cursor:pointer}
 #box [hidden]{display:none}
 #l-full i{font-style:normal}
-@media (pointer:coarse){#box{width:560px;max-width:92%;padding:12px 20px;display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#box h2{grid-column:1/3;margin:0 0 2px}#box label{margin:8px 0}#box #l-full{grid-column:1/3}#box #l-full i{display:none}#quit{order:1;margin-top:6px}#resume{order:2;margin-top:6px}}
+@media (pointer:coarse){#box{width:560px;max-width:92%;padding:10px 20px;display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#box h2{grid-column:1/3;margin:0;font-size:18px}#box label{margin:5px 0}#box #l-full{grid-column:1/3}#box #l-full i{display:none}#quit{order:1;margin-top:6px}#resume{order:2;margin-top:6px}}
 #resume:focus-visible,#quit:focus-visible,#box input:focus-visible{outline:3px solid #8fe6ff;outline-offset:2px}
 </style>
 </head>
@@ -38,6 +38,8 @@ canvas{position:fixed;left:0;top:0;image-rendering:pixelated;display:block;touch
 <canvas id="hud"></canvas>
 <div id="menu" hidden><div id="box">
 <h2>暫停/設定</h2>
+<label>音樂音量<output id="o-music"></output><input id="s-music" type="range" min="0" max="100" step="10"></label>
+<label>音效音量<output id="o-sound"></output><input id="s-sound" type="range" min="0" max="100" step="10"></label>
 <label>視角寬度<output id="o-fov"></output><input id="s-fov" type="range" min="70" max="110" step="5"></label>
 <label>視角靈敏度<output id="o-sens"></output><input id="s-sens" type="range" min="30" max="200" step="10"></label>
 <label><input id="s-guide" type="checkbox"> 顯示防暈定位框</label>

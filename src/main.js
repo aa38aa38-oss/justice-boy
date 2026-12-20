@@ -4,6 +4,7 @@ import { tag, loft, tube, cyl, ball, box, merge } from './geo.js';
 import { Person } from './people.js';
 import { makeWeapon } from './hero.js';
 import { makeTouch } from './touch.js';
+import { makeAudio } from './audio.js';
 import L1 from './level1.js';
 import L2 from './level2.js';
 import L3 from './level3.js';
@@ -69,7 +70,6 @@ const fx = {
   junk(k, p, v) { const b = litter(k); b.position.copy(p); b.userData.v = v.clone(); b.visible = true; b.rotation.set(0, Math.random() * 6, Math.PI / 2); },
   spray(x, y, z, a, b, c) { drops.add({ x: new THREE.Vector3(x, y, z), v: new THREE.Vector3(a, b, c), life: 1.1, s: .05, g: 9, c: pick(WC), floor: true, len: 1.8 }); },
   wave(p, k, big = .62) { const q = waves[wi = (wi + 1) % waves.length]; q.position.copy(p); q.userData = { t: 0, k: big }; q.material = WM[wi % 3]; q.visible = true; },
-  blare(k, v, who) { if (phase === 'play' && !dlg) snd(k, v * v); },
   ring(x, z) { const q = rings.find(o => !o.visible) || rings[0]; q.position.set(x, .3, z); q.userData.r = 1; q.userData.hit = false; q.visible = true; snd('song', 1); snd('rage', .6); },
   boom(p) { shake = 1; snd('hit'); snd('rage', .5); score += 80; this.burst(V2.copy(p).setY(1), 40, 5, { x: 0, z: 0 }); for (let i = 0; i < 14; i++) this.smoke(V1.copy(p).setY(1 + rnd(.8)).clone(), 2.4); say(B.boom || '喇叭報銷!', '#8dff9a'); },
   gold(p) { smoke.add({ x: p.clone(), v: new THREE.Vector3(rnd(.2), .9, rnd(.2)), life: .8, s: .05, grow: -.02, drag: .4, c: pick(GC) }); },
@@ -113,9 +113,9 @@ function tossStep(dt) { for (const q of tossed) if (q.visible) { const u = q.use
   else if (q.position.y < .04) { q.visible = false; if (u.kind === 'tea') puddle(q.position.x, q.position.z, .5); if (u.kind === 'butt') clouds.push({ x: q.position.x, z: q.position.z, t: 4.2 }); } } }
 
 // ---------- 音效 ----------
-let AC, song = 0; const audio = () => { AC = AC || new AudioContext(); AC.resume(); };
+let song = 0; const audio = () => sound.wake(); addEventListener('pointerdown', audio, true); addEventListener('touchend', audio, true); addEventListener('keydown', audio, true);
 function snd(type, v = 1) {
-  if (!AC) return; const t = AC.currentTime, out = AC.createGain(); out.connect(AC.destination);
+  const AC = sound.ac; if (!AC || AC.state !== 'running') return; const t = AC.currentTime, out = AC.createGain(); out.connect(sound.sfx);
   const osc = (w, f0, f1, d, g, at = 0) => { const o = AC.createOscillator(), a = AC.createGain(); o.type = w; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + d); a.gain.setValueAtTime(g * v, t + at); a.gain.exponentialRampToValueAtTime(.001, t + at + d); o.connect(a).connect(out); o.start(t + at); o.stop(t + at + d); };
   const noise = (d, f0, f1, g) => { const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); const a = AC.createGain(); a.gain.setValueAtTime(g * v, t); a.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(f).connect(a).connect(out); s.start(); };
   if (type === 'heavy') { osc('square', 190, 38, .26, .16); noise(.4, 5200, 300, .4); }
@@ -126,9 +126,6 @@ function snd(type, v = 1) {
   if (type === 'cry') for (let i = 0; i < 4; i++) osc('triangle', 760 - i * 60, 420, .26, .09, .25 + i * .33);
   if (type === 'hurt') { noise(.22, 1800, 120, .6); osc('square', 160, 60, .2, .14); }
   if (type === 'rage') [180, 240, 320].forEach((f, i) => osc('sawtooth', f, f * 1.3, .12, .06, i * .08));
-  if (type === 'game') for (let i = 0; i < 4; i++) osc('square', [880, 660, 990, 520][i] * (1 + Math.random() * .3), 300, .09, .05, i * .11);
-  if (type === 'video') for (let i = 0; i < 3; i++) osc('triangle', 520 + (i % 2) * 160, 380, .12, .12, i * .15);
-  if (type === 'call') for (let i = 0; i < 3; i++) osc('sawtooth', 230 + Math.random() * 190, 180 + Math.random() * 120, .13, .05, i * .15);
   if (type === 'beat') { osc('sine', 130, 40, .2, .5); osc('square', 1800, 900, .03, .03, .22); }
   if (type === 'song') { const m = [523, 587, 659, 784, 659, 587]; song = (song + 1) % 6; osc('sawtooth', m[song], m[song] * (Math.random() < .3 ? .8 : 1.03), .42, .05); osc('triangle', m[song] / 2, m[song] / 2, .4, .08); }
   if (type === 'swap') { osc('square', 420, 900, .07, .05); osc('square', 900, 500, .07, .05, .08); }
@@ -141,8 +138,15 @@ let yaw = 0, pitch = .02, vy = 0, py = 0, bob = 0, curbY = 0, shake = 0, freeze 
 let touch = matchMedia('(pointer:coarse)').matches, lines = touch ? 420 : 540;
 const look = { x: 0, y: 0 }, pops = [];
 // 設定:sway=鏡頭晃動(預設關閉)、fov=水平視角、sens=滑鼠靈敏度、guide=防暈定位框
-const S = Object.assign({ fov: 90, sens: 100, sway: 0, guide: 1, full: +matchMedia('(pointer:coarse)').matches }, (() => { try { return JSON.parse(localStorage.getItem('justice-set')) || {}; } catch { return {}; } })());
-let paused = false, vfov = 60;
+const S = Object.assign({ music: 70, sound: 100, fov: 90, sens: 100, sway: 0, guide: 1, full: +matchMedia('(pointer:coarse)').matches }, (() => { try { return JSON.parse(localStorage.getItem('justice-set')) || {}; } catch { return {}; } })());
+let paused = false, vfov = 60; const sound = makeAudio(S);
+// 背景音樂跟著流程走;路上的手機聲跟著人走
+const VOL = { title: .6, story: .5, load: .5, play: .5, boss: .62, result: .6, fail: .3 };
+function listen() {
+  const list = [], c = Math.cos(yaw), s = Math.sin(yaw), put = (key, kind, x, y, z, v) => { const a = x - pos.x, b = z - pos.z; if (a * a + b * b < 600) list.push({ key, kind, x: a * c - b * s, y, z: a * s + b * c, v }); };
+  if (phase === 'play') { for (const p of people) if (p.o.noise && (p.state === 'idle' || p.state === 'walk')) put(p, p.o.noise[2], p.pos.x, -.3, p.pos.z, 1); for (const r of L.radio || []) put(r, r[2], r[0], 0, r[1], r[3]); }
+  sound.update({ song: phase === 'boss' ? 'boss' : 'main', vol: VOL[phase] * (dlg ? .6 : 1) * (paused ? .5 : 1), dull: paused || phase === 'fail', phones: !paused, hush: !!dlg, list });
+}
 // 流程:title → story → talk → play → talk → boss → talk → result(或 fail)
 let phase = 'title', phT = 0, gateOpen = false, caught = 0, introT = 0, bossTry = false, dlg = null, card = null, idleT = 0, won = null, tip = 0, going = null;
 const seen = {}, stat = { ok: 0, bad: 0, hurt: 0, time: 0, retry: 0 }, live = () => started && !dlg && !paused && (phase === 'play' || phase === 'boss');
@@ -187,7 +191,7 @@ function grade(s) {
 }
 const setMood = (m, t) => { mood = m; moodT = t; };
 const swap = () => { mode = mode === 'heavy' ? 'stream' : 'heavy'; gun.swap(); snd('swap'); };
-addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) swap(); if (e.code === 'KeyO' && started && phase !== 'story' && phase !== 'load' && !e.repeat) { if (document.pointerLockElement) document.exitPointerLock(); else pause(!paused); } if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyF' && !e.repeat) fullPref(!isFull()); if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock(); if (started && !paused && !e.repeat && !live()) { if (e.code === 'Space' || e.code === 'Enter') next(); if (e.code === 'KeyX') skip(); } if (phase === 'result' && !e.repeat && phT > 1.4) { if (e.code === 'KeyR') begin(true); if (e.code === 'KeyT') home(); } if (!started && !going && !e.repeat) { const l = LEVELS[+e.code.slice(5) - 1]; if (/^Digit/.test(e.code) && l) enter(l); if (e.code === 'Enter') enter(newest()); } key[e.code] = 1; }); addEventListener('keyup', (e) => { key[e.code] = 0; });
+addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) swap(); if (e.code === 'KeyO' && started && phase !== 'story' && phase !== 'load' && !e.repeat) { if (document.pointerLockElement) document.exitPointerLock(); else pause(!paused); } if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyM' && !e.repeat) { sound.mute = !sound.mute; if (started) say(sound.mute ? '靜音' : '聲音打開了', '#8fe6ff'); } if (e.code === 'KeyF' && !e.repeat) fullPref(!isFull()); if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock(); if (started && !paused && !e.repeat && !live()) { if (e.code === 'Space' || e.code === 'Enter') next(); if (e.code === 'KeyX') skip(); } if (phase === 'result' && !e.repeat && phT > 1.4) { if (e.code === 'KeyR') begin(true); if (e.code === 'KeyT') home(); } if (!started && !going && !e.repeat) { const l = LEVELS[+e.code.slice(5) - 1]; if (/^Digit/.test(e.code) && l) enter(l); if (e.code === 'Enter') enter(newest()); } key[e.code] = 1; }); addEventListener('keyup', (e) => { key[e.code] = 0; });
 addEventListener('blur', () => { for (const k in key) key[k] = 0; fire = aiming = false; });
 // 全螢幕:iPhone 的瀏覽器不支援,要從主畫面開
 const root = document.documentElement, canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches;
@@ -197,7 +201,7 @@ function fullPref(v) { S.full = +v; $('s-full').checked = v; save(); full(v); }
 async function lock() { if (touch) return; try { await hud.requestPointerLock({ unadjustedMovement: true }); } catch { try { await hud.requestPointerLock(); } catch {} } }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && started) pause(true); else if (document.pointerLockElement) pause(false); });
 function pause(v) { paused = v; fire = aiming = false; for (const k in key) key[k] = 0; pad.clear(); $('menu').hidden = !v; }
-for (const id of ['fov', 'sens', 'sway', 'guide', 'full']) { const e = $('s-' + id), o = $('o-' + id), show = () => { if (o) o.textContent = S[id] + (id === 'fov' ? '°' : '%'); }; if (e.type === 'checkbox') e.checked = !!S[id]; else e.value = S[id]; show(); e.addEventListener('input', () => { S[id] = e.type === 'checkbox' ? +e.checked : +e.value; show(); save(); if (id === 'full') full(!!S.full); resize(); }); }
+for (const id of ['music', 'sound', 'fov', 'sens', 'sway', 'guide', 'full']) { const e = $('s-' + id), o = $('o-' + id), show = () => { if (o) o.textContent = S[id] + (id === 'fov' ? '°' : '%'); }; if (e.type === 'checkbox') e.checked = !!S[id]; else e.value = S[id]; show(); e.addEventListener('input', () => { S[id] = e.type === 'checkbox' ? +e.checked : +e.value; show(); save(); if (id === 'full') full(!!S.full); resize(); }); }
 if (!canFull) $('l-full').hidden = true;
 $('resume').addEventListener('click', () => { pause(false); lock(); if (S.full) full(true); });
 $('quit').addEventListener('click', () => { pause(false); dlg = null; home(); });
@@ -244,7 +248,7 @@ function judge(p, dir, kind) {
   const was = p.state; p.soak += kind === 1 ? 9 : 1; p.slow = .25; const at = V2.copy(p.pos).setY(1.1);
   fx.burst(at, kind === 1 ? 85 : 4, kind === 1 ? 6.5 : 2.6, dir);
   if (was === 'rage' && p.soak < p.need) { p.pos.addScaledVector(dir, kind === 1 ? .5 : .03); if (kind === 1) { freeze = .05; snd('hit', .7); } return; }
-  if (p.soak < p.need) return;
+  if (p.soak < p.need) return; sound.drown(p);
   const pow = kind === 1 ? 7.5 : 4, good = p.o.bad; snd('hit'); puddle(p.pos.x, p.pos.z, 1); freeze = .1; shake = .9; flash = .08;
   if (was === 'rage') { // 打退發火的人
     const first = !p.judged; p.judged = true; p.hit(dir.x, dir.z, pow, false); snd('cry'); const n = good ? (first ? p.o.pts : 0) + 50 : first ? 30 : 0; score += n; if (good) justice = Math.min(100, justice + 6); setMood('smug', 2.6);
@@ -390,7 +394,7 @@ function title(W, H) {
   if (heroPic.complete) { const h = Math.min(310, H - 84), w = h * 433 / 560; H2.drawImage(heroPic, cx - w * .42, H - 16 - h + Math.sin(time * 2) * 1.5, w, h); }
   const t = txt('正 義 俠', 62, '#ffdc4a', '#c01f48'); H2.drawImage(txt('正 義 俠', 62, '#1a1238', '#1a1238'), cx - t.width / 2 + 4 | 0, 21); H2.drawImage(t, cx - t.width / 2 | 0, 16);
   chips(W, H).forEach(([x, y, w, h], i) => { const l = LEVELS[i], b = best(l), on = l === newest(); panel(x, y, w, h); if (on && Math.sin(time * 5) > -.2) { R('#ffd04a', x + 8, y + 4, w - 16, 2); R('#ffd04a', x + 8, y + h - 6, w - 16, 2); } T(`${l.no}  ${l.name}`, x + w / 2, y + 17, 17, on ? '#ffd04a' : '#ffffff', .5); T(b ? `最佳 ${b.g}  ${b.score} 分` : on ? '點一下開始' : l.sub || '還沒制裁', x + w / 2, y + 36, 12, b ? '#8dff9a' : '#8fe6ff', .5); });
-  T(touch ? '左手推桿走路   右手滑動看四周   按鈕噴水' : 'WASD 移動  左鍵噴水  右鍵看清楚  Q 換水砲  空白鍵跳  F 全螢幕  Esc 設定', cx, H - 11, 12, '#ffffff', .5);
+  T(touch ? '左手推桿走路   右手滑動看四周   按鈕噴水' : 'WASD 移動  左鍵噴水  右鍵看清楚  Q 換水砲  空白鍵跳  F 全螢幕  M 靜音  Esc 設定', cx, H - 11, 12, '#ffffff', .5);
   if (canFull) { const [x, y, w, h] = fullBox(), f = isFull(), k = f ? -1 : 1; panel(x, y, w, h); T(f ? '離開全螢幕' : '全螢幕', x + w - 10, y + h / 2, 14, '#ffffff', 1); for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = x + 19 + a * 7, v = y + h / 2 + b * 6; R('#ffd04a', u - (a * k > 0 ? 4 : 0), v - 1, 5, 2); R('#ffd04a', u - 1, v - (b * k > 0 ? 4 : 0), 2, 5); } }
   else if (touch && !standalone) { T('想要全螢幕:按瀏覽器的「分享」', W - 12, 18, 12, '#ffffff', 1); T('→「加入主畫面」,再從主畫面打開', W - 12, 35, 12, '#ffffff', 1); }
 }
@@ -409,10 +413,10 @@ function resize() {
   const as = w / h; vfov = clamp(2 * Math.atan(Math.tan(S.fov * Math.PI / 360) / as) * 180 / Math.PI, 40, 85); cam.aspect = as;
 }
 load(L1); addEventListener('resize', resize); resize();
-function frame(dt) { if (sizeKey() !== size0) resize(); if (going && going.n > 1) { const l = going.l; going = null; load(l); play(l.story, () => begin()); } if (!paused) step(dt); flash = Math.max(0, flash - dt * 3); px.post.uniforms.flash.value = flash; px.render(scene, cam); drawHud(HW, HH); }
+function frame(dt) { if (sizeKey() !== size0) resize(); if (going && going.n > 1) { const l = going.l; going = null; load(l); play(l.story, () => begin()); } if (!paused) step(dt); listen(); flash = Math.max(0, flash - dt * 3); px.post.uniforms.flash.value = flash; px.render(scene, cam); drawHud(HW, HH); }
 let pt = performance.now(); let slow = 0, odd = 0;
 function loop(n) {
   if (touch) { if (live()) { slow = n - pt > 36 ? slow + 1 : Math.max(0, slow - .5); if (slow > 50 && lines > 240) { slow = 0; lines = Math.round(lines * .78); resize(); } } px.r.shadowMap.autoUpdate = !!(odd ^= 1); } else px.r.shadowMap.autoUpdate = true; // 手機跑不動就自動降解析度;影子隔一格更新
   const dt = Math.min(.05, (n - pt) / 1000); pt = n; if (!window.__pause) frame(dt); requestAnimationFrame(loop); } requestAnimationFrame(loop);
 // 開發檢查用
-window.__g = { scene, cam, px, gun, frame, key, LEVELS, load, get people() { return people; }, get boss() { return boss; }, get L() { return L; }, face(x, z, h = 1.1) { yaw = Math.atan2(-(x - pos.x), -(z - pos.z)); pitch = Math.atan2(h - 1.58, Math.hypot(x - pos.x, z - pos.z)); }, view(x, z, y = 0, p = 0) { pos.set(x, 0, z); yaw = y; pitch = p; }, start(n = 1) { started = true; travel(LEVELS[n - 1]); }, next, skip, begin, stat, pos, tossed, clouds, rings, startBoss, set(o) { if ('caught' in o) caught = o.caught; if ('justice' in o) justice = o.justice; if ('intro' in o) introT = o.intro; if ('mode' in o) mode = o.mode; }, fire(v) { fire = v; }, swap, pad, setBoss, get fin() { return fin; }, get hw() { return [HW, HH, VW, VH, turned, lines]; }, aim(v) { aiming = v; }, get s() { return { lv: L.no, phase, dlg: dlg && dlg.i, caught, gateOpen, card: card && card.k, score, justice, mode, py, calls: px.r.info.render.calls, tris: px.r.info.render.triangles, w: px.w, h: px.h }; } };
+window.__g = { sound, scene, cam, px, gun, frame, key, LEVELS, load, get people() { return people; }, get boss() { return boss; }, get L() { return L; }, face(x, z, h = 1.1) { yaw = Math.atan2(-(x - pos.x), -(z - pos.z)); pitch = Math.atan2(h - 1.58, Math.hypot(x - pos.x, z - pos.z)); }, view(x, z, y = 0, p = 0) { pos.set(x, 0, z); yaw = y; pitch = p; }, start(n = 1) { started = true; travel(LEVELS[n - 1]); }, next, skip, begin, stat, pos, tossed, clouds, rings, startBoss, set(o) { if ('caught' in o) caught = o.caught; if ('justice' in o) justice = o.justice; if ('intro' in o) introT = o.intro; if ('mode' in o) mode = o.mode; }, fire(v) { fire = v; }, swap, pad, setBoss, get fin() { return fin; }, get hw() { return [HW, HH, VW, VH, turned, lines]; }, aim(v) { aiming = v; }, get s() { return { lv: L.no, phase, dlg: dlg && dlg.i, caught, gateOpen, card: card && card.k, score, justice, mode, py, calls: px.r.info.render.calls, tris: px.r.info.render.triangles, w: px.w, h: px.h }; } };
