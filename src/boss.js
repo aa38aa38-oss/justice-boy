@@ -8,6 +8,7 @@ import img2 from './img/boss2.png';
 import img3 from './img/boss3.png';
 import img4 from './img/boss4.png';
 import { textSign } from './city.js';
+import { makeGang } from './gang.js';
 
 const WALK = 1, CRY = 4, RAGE = 5, V = new THREE.Vector3(), rnd = (a) => (Math.random() - .5) * 2 * a;
 const FLASH = new THREE.Color(0x6fb4ff), RED = new THREE.Color(0xff6a50);
@@ -132,32 +133,50 @@ export class Boss3 extends Boss {
   aura(dt, fx) { this.wv = (this.wv || 0) - dt; const beat = this.wv < 0; if (beat) this.wv = .55; for (const q of this.parts) { if (!q.g.visible) continue; q.shake = Math.max(0, (q.shake || 0) - dt); if (q.hp > 0) { q.g.rotation.x = q.shake ? Math.sin(this.t * 50) * .03 : 0; q.c.scale.setScalar(1 + (this.wv > .35 ? .02 : 0)); if (beat) fx.wave(V.set(q.pos.x + Math.sin(q.g.rotation.y) * .6, 1.5, q.pos.z + Math.cos(q.g.rotation.y) * .6), 1, 1.7); } else { q.fall = Math.min(1, q.fall + dt * 2.4); q.g.rotation.x = -1.45 * q.fall * q.fall; if (Math.random() < dt * 5) fx.smoke(V.set(q.pos.x, .6, q.pos.z), 1.6); } } }
 }
 
-// ---------- 大結局 里長:前三關的招式全都會。先洗掉金身,再打爛競選看板 ----------
+// ---------- 大結局 里長:叫出三關所有違規者助陣;先洗掉金身,再打爛競選看板 ----------
+const WAVES = [[0], [1, 2, 3]]; // 開場:抽菸大隊;剩一半血:其他所有人
 const GOLD = new THREE.Color(0xffc21f);
 export class Boss4 extends Boss {
-  constructor(scene) {
+  constructor(scene, casts) {
     super(scene, { img: img4, hp: 6, x: 0, z: -80, h: 2.25, eyeY: 120, moves: ['paper', 'butt', 'ring', 'charge'], lines: {
       paper: ['公文給你!慢慢看!', '這個要蓋三十個章!', '退件!退件!再退件!'], butt: ['這包菸算我請的!', '里民福利,人人有份!'], ring: ['各位親愛的里民——!', '大聲公,最大聲!', '里長廣播!里長廣播!'], charge: ['里長先過!不用排隊!', '借過!我跑攤啦!', '讓開!我要剪綵!'],
+      call: ['好鄰居們!給我上!', '抽菸的先上!罰單我吃掉!'], call2: ['剩下的全部給我上!', '插隊的!吵鬧的!一起來!'], order: ['上啊!便當算我的!', '打贏的發獎金!', '不要怕水!'], alone: ['怎麼都跑光了?!', '一群沒用的…我自己來!'],
       shield: ['看板!把我的看板推出來!', '民調我第一名啦!'], gold: ['我有金身護體啦!', '面子!我還有面子!'], stun: ['我的金身!掉漆了!', '面子…我的面子啊!'], crash: ['哎唷!這誰放的!…喔,我放的。', '我的腰!叫救護車!插隊叫!'], cry: ['我辭職!我辭職就是了!嗚哇啊啊!'], beat: ['我辭職!我辭職就是了!嗚哇啊啊!'] } });
-    this.ghost = true; this.parts = ['拜託', '支持', '凍蒜'].map((s, i) => {
+    this.ghost = true; this.crew = makeGang(scene, casts); this.gang = this.crew.all; this.parts = ['拜託', '支持', '凍蒜'].map((s, i) => {
       const g = new THREE.Group(), K = new Batch(), m = textSign(s, 110, 170, ['#c81e3a', '#1f58c8', '#0f7c50'][i], '#ffe36a', { v: 1, bw: 5 });
       K.add(flatMat, box(1.16, 1.76, .1, 0xffc53a, 0, 1.3, 0), box(.09, .5, .09, 0x5a5080, 0, .22, 0), box(.8, .08, .5, 0x3a3364, 0, .04, 0)); K.add(m, plane(1.04, 1.64, 0, 1.3, .07), plane(1.04, 1.64, 0, 1.3, -.07, 0, Math.PI)); K.build(g); g.visible = false; scene.add(g);
       return { g, hp: 0, pos: g.position, r: .62, h: 2.3, fall: 0 };
     });
   }
   get live() { return this.parts ? this.parts.filter(q => q.hp > 0).length : 0; }
-  get status() { return this.act === 'stun' ? ['破綻!重砲轟他', 1] : this.round ? [`打爛競選看板 剩 ${this.live} 面`, 0] : ['金身護體:用水柱洗掉', 0]; }
-  get tips() { return this.round ? ['看板擋住了!先把看板打爛', '趁現在換重砲轟他!(Q)'] : ['金身太厚!先用水柱洗掉(Q)', '趁現在換重砲轟他!(Q)']; }
-  hide() { super.hide(); for (const q of this.parts || []) { q.g.visible = false; q.hp = 0; } }
-  enter() { this.hide(); super.enter(); this.spin = 0; this.ram = 0; }
-  recover() { this.go('shield'); this.say(this.round ? 'shield' : 'gold', 2.2); }
-  guard(kind) { if (kind === 1 || this.round) return 'block'; if (this.act !== 'shield') { this.shield -= 1 / 34; if (this.shield <= 0) this.down('stun'); } return 'wash'; }
+  get squad() { return this.calls ? WAVES[this.calls - 1].flatMap(i => this.crew.squads[i].list) : []; }
+  get foes() { return this.squad.filter(p => p.left).length; }
+  get status() { return this.act === 'crowd' ? [`${this.squadName || '違規大隊'} 還有 ${this.foes} 人`, 0] : this.act === 'stun' ? ['破綻!重砲轟他', 1] : this.round ? [`打爛競選看板 剩 ${this.live} 面`, 0] : ['金身護體:用水柱洗掉', 0]; }
+  get tips() { return this.act === 'crowd' ? ['他有人擋著!先制裁跳下台的人', ''] : this.round ? ['看板擋住了!先把看板打爛', '趁現在換重砲轟他!(Q)'] : ['金身太厚!先用水柱洗掉(Q)', '趁現在換重砲轟他!(Q)']; }
+  hide() { super.hide(); this.calls = 0; for (const q of this.parts || []) { q.g.visible = false; q.hp = 0; } if (this.crew) { this.crew.step.visible = false; for (const p of this.gang) p.off(); } }
+  fresh() { for (const p of this.gang) p.done = false; } // 重打里長時,制裁過的人不會再來
+  enter() { this.hide(); super.enter(); this.spin = 0; this.ram = 0; this.crew.step.visible = true; for (const p of this.gang) p.line(); }
+  fight() { this.state = 'boss'; this.summon(); }
+  summon() { this.calls++; this.squadName = ''; this.next = 1.2; this.toss = 4; this.shield = 1; this.went = new Set(); if (!this.foes) return this.calls === 2 ? this.go('shield') : this.go('move'); this.go('crowd'); this.say(this.calls === 1 ? 'call' : 'call2', 2.6); }
+  // 一次最多三、四個人圍上來,倒一個補一個
+  crowd(dt, fx, go) {
+    const p = this.pos, me = this.mesh, t = this.t, dx = -p.x, dz = -82.6 - p.z, d = Math.hypot(dx, dz), list = this.squad, left = list.filter(g => g.left);
+    if (d > .3) { const s = t * 3 % 2 | 0; this.cell(WALK + (s ? 5 : 0)); go(dx / d * 3.4 * dt, dz / d * 3.4 * dt); } else { this.cell(Math.sin(t * 1.3) > .2 ? RAGE : 0); me.position.y = Math.abs(Math.sin(t * 6)) * .05; }
+    this.shield = left.length / list.length; this.next -= dt; this.toss -= dt;
+    const on = list.filter(g => g.state === 'leap' || g.state === 'rage').length, up = list.find(g => g.state === 'cheer');
+    if (up && this.next < 0 && on < (this.calls === 1 ? 3 : 4)) { this.next = .7; const s = this.crew.squads.find(q => q.list.includes(up)); if (s.name !== this.squadName) { this.squadName = s.name; fx.shout(`${s.name} 上場!`); } up.leap(); }
+    if (this.toss < 0) { this.toss = 5; this.say('order', 2); fx.toss(this.at(80, 60).clone(), 'paper', this, .6); }
+    if (!left.length) { this.shield = 1; this.say('alone', 2.6); if (this.calls === 2) this.go('shield'); else this.rest(1.4); }
+  }
+  recover() { if (this.round && this.calls < 2) return this.summon(); this.go('shield'); this.say(this.round ? 'shield' : 'gold', 2.2); }
+  guard(kind) { if (kind === 1 || this.round || this.act === 'crowd') return 'block'; if (this.act !== 'shield') { this.shield -= 1 / 34; if (this.shield <= 0) this.down('stun'); } return 'wash'; }
   struck(q, kind, fx) { // 競選看板被打
     if (q.hp <= 0 || this.state !== 'boss') return; q.hp -= kind === 1 ? 2 : .16; q.shake = .25; this.shield = Math.max(0, this.parts.reduce((s, o) => s + Math.max(0, o.hp), 0) / 12);
     if (q.hp <= 0) { q.hp = 0; fx.boom(q.pos); if (!this.live && this.act !== 'stun') this.down('stun'); }
   }
   play(act, a, k, dt, fx, go) {
     const me = this.mesh, t = this.t;
+    if (act === 'crowd') return this.crowd(dt, fx, go);
     if (act === 'shield') {
       this.cell(0); me.scale.setScalar(1 + Math.sin(t * 30) * .01);
       if (!k) this.shield = Math.min(1, this.shield + dt / 1.1);
@@ -172,7 +191,7 @@ export class Boss4 extends Boss {
     }
   }
   update(dt, fx, eye) {
-    super.update(dt, fx, eye); if (this.state === 'off') return; const p = this.pos; this.spin += dt * 1.25; this.ram -= dt;
+    super.update(dt, fx, eye); if (this.state === 'off') return; for (const g of this.gang) g.update(dt, fx, eye); const p = this.pos; this.spin += dt * 1.25; this.ram -= dt;
     if (this.state === 'pose' || !this.round && this.state === 'boss' && this.act !== 'stun' && this.act !== 'charge') this.mesh.material.color.lerp(GOLD, .62 * Math.max(0, this.shield));
     this.parts.forEach((q, i) => {
       if (!q.g.visible) return; const a = this.spin + i * 2.094;

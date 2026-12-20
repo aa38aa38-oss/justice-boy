@@ -27,7 +27,7 @@ const LEVELS = [L1, L2, L3], gun = makeWeapon(); let L, world, people = [], boss
 function setBoss(f) { fin = f; B = f ? L.final : L; boss = f ? L.boss2 : L.boss; }
 const isOpen = (x, z, r) => world.isOpen(x, z, r);
 function load(l) {
-  if (!l.w) { const g = new THREE.Group(); scene.add(g); l.w = Object.assign(l.build(g), { g }); l.people = l.cast.map(o => new Person(g, o)); l.boss = new l.Boss(g); if (l.final) l.boss2 = new l.final.Boss(g); l.pics = {}; for (const q of [...l.story, ...(l.final?.reel || []), ...(l.ending || [])]) l.pics[q[0]] = pic(q[0]); for (const p of l.people) if (p.o.path && p.o.q) p.o.crowd = l.people.filter(c => c.o.q === p.o.q && !c.o.path); }
+  if (!l.w) { const g = new THREE.Group(); scene.add(g); l.w = Object.assign(l.build(g), { g }); l.people = l.cast.map(o => new Person(g, o)); l.boss = new l.Boss(g); if (l.final) l.boss2 = new l.final.Boss(g, LEVELS.map(q => q.cast)); l.pics = {}; for (const q of [...l.story, ...(l.final?.reel || []), ...(l.ending || [])]) l.pics[q[0]] = pic(q[0]); for (const p of l.people) if (p.o.path && p.o.q) p.o.crowd = l.people.filter(c => c.o.q === p.o.q && !c.o.path); }
   for (const o of LEVELS) if (o.w) o.w.g.visible = o === l; L = l; world = l.w; people = l.people; setBoss(0);
   const e = l.env; scene.fog.color.set(e.fog[0]); scene.fog.near = e.fog[1]; scene.fog.far = e.fog[2]; hemi.color.set(e.hemi[0]); hemi.groundColor.set(e.hemi[1]); hemi.intensity = e.hemi[2]; sun.color.set(e.sun[0]); sun.intensity = e.sun[1]; sky.material.uniforms.tint.value.set(...e.sky); gun.light(e.gun);
   for (const b of junks) b.visible = false; for (const [k, x, z] of l.junk) { const b = litter(k); b.position.set(x, .03, z); b.rotation.set(0, x * 9, Math.PI / 2); b.userData.v = null; b.visible = true; } for (const q of puddles) q.visible = false;
@@ -73,7 +73,7 @@ const fx = {
   ring(x, z) { const q = rings.find(o => !o.visible) || rings[0]; q.position.set(x, .3, z); q.userData.r = 1; q.userData.hit = false; q.visible = true; snd('song', 1); snd('rage', .6); },
   boom(p) { shake = 1; snd('hit'); snd('rage', .5); score += 80; this.burst(V2.copy(p).setY(1), 40, 5, { x: 0, z: 0 }); for (let i = 0; i < 14; i++) this.smoke(V1.copy(p).setY(1 + rnd(.8)).clone(), 2.4); say(B.boom || '喇叭報銷!', '#8dff9a'); },
   gold(p) { smoke.add({ x: p.clone(), v: new THREE.Vector3(rnd(.2), .9, rnd(.2)), life: .8, s: .05, grow: -.02, drag: .4, c: pick(GC) }); },
-  warn() { snd('rage'); }, crash(p) { shake = 1; snd('hit'); this.burst(V2.copy(p).setY(.6), 10, 3, { x: 0, z: 0 }); say(B.crash || L.no === 2 ? '撞上去了!' : '他自己撞上去了!', '#ffd04a'); },
+  warn() { snd('rage'); }, shout(t) { say(t, '#ff8a4a'); snd('rage'); }, crash(p) { shake = 1; snd('hit'); this.burst(V2.copy(p).setY(.6), 10, 3, { x: 0, z: 0 }); say(B.crash || L.no === 2 ? '撞上去了!' : '他自己撞上去了!', '#ffd04a'); },
   hurt(n, p, why) { if (phase !== 'play' && phase !== 'boss') return; stat.hurt++; justice = Math.max(0, justice - n); hurtT = 1; shake = .8; snd('hurt'); setMood(justice ? 'hurt' : 'cry', 1.8); say(`${why || '被反擊了!'}正義值 -${n}`, '#ff8a6a'); },
   toss(from, kind, p, spread = 0) { const q = tossed.find(o => !o.visible) || tossed[0]; for (const c of q.children) c.visible = c.name === kind; q.position.copy(from); const T = .75, to = V2.copy(cam.position).addScaledVector(vel, .35).setY(kind === 'butt' ? .1 : 1.3); to.x += rnd(spread); to.z += rnd(spread); q.userData.v = new THREE.Vector3((to.x - from.x) / T, (to.y - from.y) / T + 4 * T, (to.z - from.z) / T); q.userData.p = p; q.userData.kind = kind; q.visible = true; snd('swap', .7); },
 };
@@ -144,6 +144,7 @@ let paused = false, vfov = 60; const sound = makeAudio(S);
 const VOL = { title: .6, story: .5, load: .5, play: .5, boss: .62, result: .6, fail: .3 };
 function listen() {
   const list = [], c = Math.cos(yaw), s = Math.sin(yaw), put = (key, kind, x, y, z, v) => { const a = x - pos.x, b = z - pos.z; if (a * a + b * b < 600) list.push({ key, kind, x: a * c - b * s, y, z: a * s + b * c, v }); };
+  if (phase === 'boss') for (const p of boss.gang || []) if (p.o.noise && (p.state === 'leap' || p.state === 'rage')) put(p, p.o.noise[2], p.pos.x, -.3, p.pos.z, .7);
   if (phase === 'play') { for (const p of people) if (p.o.noise && (p.state === 'idle' || p.state === 'walk')) put(p, p.o.noise[2], p.pos.x, -.3, p.pos.z, 1); for (const r of L.radio || []) put(r, r[2], r[0], 0, r[1], r[3]); }
   sound.update({ song: phase === 'boss' ? 'boss' : 'main', vol: VOL[phase] * (dlg ? .6 : 1) * (paused ? .5 : 1), dull: paused || phase === 'fail', phones: !paused, hush: !!dlg, list });
 }
@@ -165,7 +166,7 @@ function endTalk() { const d = dlg.done; dlg = null; if (d) d(); }
 function skip() { if (phase === 'story') reel.done(); else if (dlg) endTalk(); }
 function begin(again) { // 從頭開始這一關
   Object.assign(stat, { ok: 0, bad: 0, hurt: 0, time: 0, retry: 0 }); score = shown = caught = 0; justice = 60; gateOpen = bossTry = false; introT = again ? 0 : 7; idleT = 0; won = null; mode = 'heavy'; hurtT = 0;
-  pos.set(L.spawn[0], 0, L.spawn[1]); vel.set(0, 0, 0); yaw = 0; pitch = .02; clean(); card = null; for (const k in seen) delete seen[k]; for (const p of people) { p.si = 0; p.reset(); } L.boss2?.hide(); setBoss(0); boss.hide(); to('play'); if (again) say('重新巡邏!', '#ffd04a');
+  pos.set(L.spawn[0], 0, L.spawn[1]); vel.set(0, 0, 0); yaw = 0; pitch = .02; clean(); card = null; for (const k in seen) delete seen[k]; for (const p of people) { p.si = 0; p.reset(); } L.boss2?.hide(); L.boss2?.fresh(); setBoss(0); boss.hide(); to('play'); if (again) say('重新巡邏!', '#ffd04a');
 }
 function clean() { pops.length = clouds.length = 0; for (const q of [...tossed, ...rings, ...waves]) q.visible = false; }
 function retry() { tip++; if (!bossTry) return begin(true); stat.retry++; justice = 60; hurtT = 0; clean(); startBoss(true); }
@@ -183,10 +184,10 @@ function flow(dt) {
   if (card && (card.t -= dt) < 0) card = null;
   if (phase === 'boss' && boss.state === 'cry' && boss.st > 1.9) { const g = grade(stat); won = { ...g, ...stat, score: score + g.p * 5 };
     const end = () => { to('result'); snd('good'); const id = 'l' + L.no; if (!SAVE[id] || won.score > SAVE[id].score) { SAVE[id] = { g: won.g, score: won.score }; try { localStorage.setItem('justice-save', JSON.stringify(SAVE)); } catch {} } };
-    if (!fin && L.final) talk(L.down, () => play(L.final.reel, () => { L.boss.pos.set(-8.5, 0, -82); for (const q of L.boss.parts || []) q.g.visible = false; setBoss(1); startBoss(); })); else talk(B.down, () => L.ending ? play(L.ending, end) : end()); }
+    if (!fin && L.final) talk(L.down, () => play(L.final.reel, () => { L.boss.hide(); setBoss(1); startBoss(); })); else talk(B.down, () => L.ending ? play(L.ending, end) : end()); }
 }
 function grade(s) {
-  const acc = s.ok + s.bad ? s.ok / (s.ok + s.bad) : 1, p = Math.max(0, Math.round(100 - s.bad * 12 - s.hurt * 3 - Math.max(0, s.time - (L.par || 260)) / 12 - s.retry * 10));
+  const acc = s.ok + s.bad ? s.ok / (s.ok + s.bad) : 1, p = Math.max(0, Math.round(100 - s.bad * 12 - s.hurt * (L.final ? 1.5 : 3) - Math.max(0, s.time - (L.par || 260)) / 12 - s.retry * 10));
   return { acc, p, g: p >= 90 ? 'S' : p >= 75 ? 'A' : p >= 55 ? 'B' : 'C' };
 }
 const setMood = (m, t) => { mood = m; moodT = t; };
@@ -232,7 +233,7 @@ function enter(l) { started = true; audio(); lock(); if (S.full) full(true); tra
 // 手機輔助瞄準:準心很接近違規者或頭目時,水會自己彎過去一點;不會幫你瞄無辜的人
 function assist(d) {
   if (!touch) return d; let best = .085, out = d; const c = people.filter(p => p.alive && (p.o.bad || p.state === 'rage')).map(p => [p.pos, 1.1]);
-  if (phase === 'boss') { c.length = 0; if (boss.alive && boss.root.visible) c.push([boss.pos, 1.15]); for (const o of boss.parts || []) if (o.hp > 0) c.push([o.pos, 1.2]); }
+  if (phase === 'boss') { c.length = 0; for (const p of boss.gang || []) if (p.state === 'rage') c.push([p.pos, 1.1]); if (boss.alive && boss.root.visible && boss.act !== 'crowd') c.push([boss.pos, 1.15]); for (const o of boss.parts || []) if (o.hp > 0) c.push([o.pos, 1.2]); }
   for (const [q, h] of c) { const v = new THREE.Vector3(q.x, q.y + h, q.z).sub(cam.position), l = v.length(); if (l > 24) continue; const a = v.divideScalar(l).angleTo(d); if (a < best) { best = a; out = v; } } return out;
 }
 function shoot() {
@@ -261,6 +262,11 @@ function judge(p, dir, kind) {
 }
 function count(p, good) { if (good) { caught++; stat.ok++; idleT = 0; } else stat.bad++; }
 let hintT = 0;
+function gangHit(p, dir, kind) { // 里長叫來的人:不用再判斷,直接制裁
+  p.soak += kind === 1 ? 9 : 1; p.slow = .25; fx.burst(V2.copy(p.pos).setY(1.1), kind === 1 ? 60 : 4, kind === 1 ? 6 : 2.6, dir);
+  if (p.soak < p.need) { if (kind === 1) { p.pos.addScaledVector(dir, .4); snd('hit', .7); } return; }
+  p.done = p.judged = true; sound.drown(p); p.hit(dir.x, dir.z, kind === 1 ? 7 : 4, false); snd('hit'); snd('cry', .6); freeze = .05; shake = .5; score += p.o.big ? 150 : 60; justice = Math.min(100, justice + (p.o.big ? 6 : 4)); setMood('smug', 1.4);
+}
 function bossHit(q, dir) {
   const a = boss.take(q.kind, dir, fx), heavy = q.kind === 1; fx.burst(q.x, heavy ? 40 : 4, heavy ? 5 : 2.4, dir); if (time > hintT && (a === 'block' || a === 'weak')) { hintT = time + 1.6; say(boss.tips[a === 'block' ? 0 : 1], '#ffd04a'); }
   if (a === 'hit' || a === 'down') { snd('hit'); freeze = .08; shake = .7; flash = .05; score += 50; justice = Math.min(100, justice + 3); setMood('smug', 1.6); } if (a === 'down') { score += 500; freeze = .35; snd('good'); snd('cry'); for (const o of tossed) o.visible = false; for (const o of rings) o.visible = false; clouds.length = pops.length = 0; setMood('smug', 9); say(`${B.bossName} 倒下了!`, '#8dff9a'); }
@@ -269,9 +275,10 @@ shots.m.castShadow = false;
 function shotStep(q) {
   const dir = V1.copy(q.v).setY(0).normalize();
   for (const o of tossed) if (o.visible && o.position.distanceTo(q.x) < (q.kind === 1 ? .6 : .35)) { o.visible = false; q.life = 0; fx.burst(q.x, 14, 2.5, dir); say('擊落!', '#8fe6ff'); return; }
+  for (const p of boss.gang || []) if (p.state === 'rage' && Math.hypot(q.x.x - p.pos.x, q.x.z - p.pos.z) < (q.kind === 1 ? .6 : .45) && q.x.y > 0 && q.x.y < 2.1) { gangHit(p, dir.clone(), q.kind); q.life = 0; return; }
   if (boss.parts) for (const o of boss.parts) if (o.hp > 0 && boss.alive && Math.hypot(q.x.x - o.pos.x, q.x.z - o.pos.z) < o.r + (q.kind === 1 ? .25 : .1) && q.x.y < o.h && q.x.y > 0) { fx.burst(q.x, q.kind === 1 ? 40 : 4, q.kind === 1 ? 5 : 2.4, { x: -dir.x, z: -dir.z }); if (q.kind === 1) snd('hit', .7); boss.struck(o, q.kind, fx); q.life = 0; return; }
   if (boss.alive && boss.root.visible && Math.hypot(q.x.x - boss.pos.x, q.x.z - boss.pos.z) < (q.kind === 1 ? .8 : .7) && q.x.y > 0 && q.x.y < 2.4) { bossHit(q, dir.clone()); q.life = 0; return; }
-  for (const p of people) if (p.alive && Math.hypot(q.x.x - p.pos.x, q.x.z - p.pos.z) < (q.kind === 1 ? .55 : .42) && q.x.y > 0 && q.x.y < 1.95) { judge(p, dir.clone(), q.kind); q.life = 0; return; }
+  if (phase !== 'boss') for (const p of people) if (p.alive && Math.hypot(q.x.x - p.pos.x, q.x.z - p.pos.z) < (q.kind === 1 ? .55 : .42) && q.x.y > 0 && q.x.y < 1.95) { judge(p, dir.clone(), q.kind); q.life = 0; return; }
   if (q.x.y < .05 || !isOpen(q.x.x, q.x.z) || blocked(q.x.x, q.x.z, .05) && q.x.y < 1.6) { q.life = 0; fx.burst(q.x, q.kind === 1 ? 40 : 2, q.kind === 1 ? 4.5 : 1.8, { x: -dir.x, z: -dir.z }); if (q.kind === 1 && q.x.y < .3) puddle(q.x.x, q.x.z, .8); }
 }
 function blocked(x, z, r) { for (const c of world.col) if (x > c[0] - r && x < c[1] + r && z > c[2] - r && z < c[3] + r) return true; if (phase === 'boss' && boss.parts && !boss.ghost) for (const o of boss.parts) if (o.hp > 0 && Math.hypot(x - o.pos.x, z - o.pos.z) < .6 + r) return true; return false; }
@@ -319,7 +326,7 @@ function drawHud(W, H) {
   if (phase === 'load') return loading(W, H); if (phase === 'story') return story(W, H);
   if (started && phase !== 'title') gun.draw(H2, W, H);
   // 對話泡泡
-  if (!dlg && phase !== 'result' && phase !== 'fail') for (const p of [...people, boss]) if (p.said && p.root.visible) {
+  if (!dlg && phase !== 'result' && phase !== 'fail') for (const p of [...people, ...(boss.gang || []), boss]) if (p.said && p.root.visible) {
     V1.copy(p.pos).setY(p.pos.y + p.headY + .1).project(cam); if (V1.z > 1 || Math.abs(V1.x) > 1.1) continue; const t = txt(p.said, 16, '#2a1a48', ''), x = clamp((V1.x * .5 + .5) * W, 70, W - 70) | 0, y = clamp((-V1.y * .5 + .5) * H, 60, H - 120) | 0, w = t.width + 8, h = 25;
     let wob = Math.sin(time * 22) > 0 ? 1 : 0;
     if (p.state !== 'cry' && p.state !== 'rage') wob = 0; R('#1a1238', x - w / 2 - 1, y - h - 9 + wob, w + 2, h + 2); R('#1a1238', x - w / 2 - 3, y - h - 7 + wob, w + 6, h - 2); R('#ffffff', x - w / 2 - 1, y - h - 7 + wob, w + 2, h - 2); for (let i = 0; i < 7; i++) { R('#1a1238', x - 7 + i, y - 8 + i + wob, 15 - i * 2, 2); R('#ffffff', x - 5 + i, y - 10 + i + wob, 11 - i * 2, 2); } H2.drawImage(t, x - t.width / 2 | 0, y - h - 9 + wob);
@@ -332,7 +339,7 @@ function drawHud(W, H) {
   if (dlg) return speech(W, H); if (phase === 'fail') return failed(W, H); if (phase === 'result') return result(W, H);
   if (hurtT > 0) { const g = H2.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .6); g.addColorStop(0, '#ff204000'); g.addColorStop(1, `rgba(255,32,64,${hurtT * .6})`); H2.fillStyle = g; H2.fillRect(0, 0, W, H); }
   // 還在生氣、但不在畫面內的人:邊緣提醒
-  for (const p of people) if (p.state === 'rage') { const a = Math.atan2(p.pos.x - pos.x, -(p.pos.z - pos.z)) + yaw, d = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(d) > .75) { const sx = d > 0 ? W - 22 : 12; T(d > 0 ? '▶' : '◀', sx, H / 2, 22, '#ff5a4a', 0); } }
+  for (const p of phase === 'boss' ? boss.gang || [] : people) if (p.state === 'rage') { const a = Math.atan2(p.pos.x - pos.x, -(p.pos.z - pos.z)) + yaw, d = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(d) > .75) { const sx = d > 0 ? W - 22 : 12; T(d > 0 ? '▶' : '◀', sx, H / 2, 22, '#ff5a4a', 0); } }
   // 準心
   const cx = W / 2 | 0, cy = H / 2 | 0, g = mode === 'heavy' ? 8 + Math.max(0, cool) * 14 | 0 : 4; for (const [c, o] of [['#1a1238', 1], ['#ffffff', 0]]) { for (const s of [-1, 1]) { R(c, cx + s * g - (s < 0 ? 5 : 0) - o, cy - o, 6 + o * 2, 1 + o * 2); R(c, cx - o, cy + s * g - (s < 0 ? 5 : 0) - o, 1 + o * 2, 6 + o * 2); } R(c, cx - o, cy - o, 1 + o * 2, 1 + o * 2); }
   if (zoom > .5) { R('#120c3066', 0, 0, W, 34); R('#120c3066', 0, H - 34, W, 34); T('觀察中…他真的違規了嗎?', cx, H - 20, 16, '#ffffff', .5); }
@@ -366,8 +373,15 @@ function story(W, H) {
   const p = L.pics[reel.a[reel.i][0]], s = reel.a[reel.i][1]; R('#0c0822', 0, 0, W, H); const k = Math.max(W / 800, (H - 70) / 450) * (1.02 + Math.min(phT, 8) * .004), w = 800 * k, h = 450 * k;
   if (p.complete) { H2.imageSmoothingEnabled = true; H2.drawImage(p, (W - w) / 2, (H - 70 - h) / 2, w, h); H2.imageSmoothingEnabled = false; } R('#0c0822', 0, H - 92, W, 92); R('#4f86ee', 0, H - 93, W, 2); type(s, phT, 22).forEach((l, i) => T(l, W / 2, H - 70 + i * 26, 20, '#ffffff', .5)); more(W, H);
 }
+// 大集合:三關的違規者一排一排跳出來
+function muster(W, H, t) {
+  const g = boss.gang, q = [g.slice(13), g.slice(7, 13), g.slice(0, 7)]; R('#1a0618a0', 0, 0, W, H);
+  for (let i = 0; i < 22; i++) { H2.fillStyle = i % 2 ? '#ff4a5a38' : '#ffd04a30'; const a = i / 22 * 6.283 + time * .15, x = W / 2, y = H * .42; H2.beginPath(); H2.moveTo(x, y); H2.lineTo(x + Math.cos(a) * 900, y + Math.sin(a) * 900); H2.lineTo(x + Math.cos(a + .14) * 900, y + Math.sin(a + .14) * 900); H2.fill(); }
+  q.forEach((row, r) => { const z = H * (.35 + r * .045), w = Math.min(W * .98 / row.length, z * .86), y = H * (.3 + r * .15); row.forEach((p, i) => { const k = clamp(t * 3.2 - r * .9 - Math.abs(i - (row.length - 1) / 2) * .25, 0, 1); if (k <= 0 || !p.img.complete) return; const x = W / 2 + (i - (row.length - 1) / 2) * w, hop = Math.abs(Math.sin(time * 6 + i * 1.7 + r)) * 7; H2.drawImage(p.img, 288, 288, 288, 288, x - z / 2, y - z * .5 + (1 - k) * 90 - hop, z, z); }); });
+}
 function speech(W, H) {
   const l = dlg.lines[dlg.i], me = l.who === 'hero', z = 190, y = H - 84 - z + 12; R('#0c082266', 0, 0, W, H); H2.imageSmoothingEnabled = true; H2.imageSmoothingQuality = 'high';
+  if (l.crowd && boss.gang) muster(W, H, l.crowd > 1 ? 9 : dlg.t);
   if (me) H2.drawImage(faces, MOODS.indexOf(l.face) * 240, 0, 240, 240, 24, y - 2, z, z); else { const c = l.f, q = 300; H2.drawImage(boss.img, c % 4 * 288, (c >> 2) * 288, 288, 288, W - q - 10, H - 84 - q + 78, q, q); } H2.imageSmoothingEnabled = false;
   panel(12, H - 92, W - 24, 84); const n = me ? '正義哥' : B.bossName, t = txt(n, 16, me ? '#ffd04a' : '#ff9a6a'); R('#120c30', me ? 26 : W - 46 - t.width, H - 104, t.width + 20, 24); R(me ? '#2c4fc0' : '#8a2440', me ? 28 : W - 44 - t.width, H - 102, t.width + 16, 20); H2.drawImage(t, me ? 36 : W - 36 - t.width, H - 92 - t.height / 2 | 0);
   type(l.t, dlg.t, 26).forEach((q, i) => T(q, 34, H - 64 + i * 25, 19, '#ffffff')); more(W, H);

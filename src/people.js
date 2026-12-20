@@ -5,6 +5,7 @@ import { tag, newId } from './geo.js';
 const CELL = 288, FOOT = 14, TALL = 236, SUN = Math.atan2(-17, 24); // 與 tools/sprites.py 相同
 export const IDLE = 0, WALK = 1, BACK = 2, FLY = 3, CRY = 4, RAGE = 5;
 const DRY = new THREE.Color(0xf4e6e6), WET = new THREE.Color(0x9fc0f4), MAD = new THREE.Color(0xffb0a0);
+const ART = {}; // 同一個人只載一次圖
 const V = new THREE.Vector3(), W = new THREE.Vector3(), clamp = THREE.MathUtils.clamp;
 
 function spriteMat(tex, shadow) {
@@ -19,8 +20,8 @@ function spriteMat(tex, shadow) {
 export class Person {
   constructor(scene, o) {
     this.o = o; this.t = Math.random() * 9; this.H = o.h || 1.72; this.m = this.H / TALL; this.vel = new THREE.Vector3(); this.last = {};
-    const img = this.img = new Image(), tex = this.tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
-    img.onload = () => { tex.needsUpdate = true; }; img.src = o.img;
+    const old = ART[o.img], img = this.img = old ? old.image : new Image(), tex = this.tex = old || (ART[o.img] = new THREE.Texture(img)); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
+    if (!old) { img.onload = () => { tex.needsUpdate = true; }; img.src = o.img; }
     const s = CELL * this.m, g = this.geo = tag(new THREE.PlaneGeometry(s, s).translate(0, s / 2 - FOOT * this.m, 0), 0xffffff, newId()); this.uv0 = g.attributes.uv.array.slice();
     this.root = new THREE.Group(); this.mesh = new THREE.Mesh(g, spriteMat(tex)); this.mesh.rotation.order = 'YXZ';
     this.shade = new THREE.Mesh(g, spriteMat(tex, true)); this.shade.castShadow = true; this.shade.rotation.y = SUN;
@@ -87,7 +88,7 @@ export class Person {
         if (hop ? fx.blocked(pos.x, pos.z, .25) : Math.hypot(pos.x - ox, pos.z - oz) < sp * dt * .4) this.stuck += dt; else this.stuck = 0; // 被桌子、機車卡住就直接跳過去
         me.position.y = hop ? .75 + Math.sin(t * 9) * .1 : Math.abs(Math.sin(t * 9)) * .07; }
       me.rotation.z = Math.sin(t * 9) * .05;
-      if (this.cd <= 0 && dist < 1.35) { this.cd = 1.4; fx.hurt(8, this); this.say('rage', 1.6); }
+      if (this.cd <= 0 && dist < 1.35) { this.cd = 1.4; fx.hurt(o.bite || 8, this); this.say('rage', 1.6); }
       else if (this.cd <= 0 && far) { this.cd = 2.1; fx.toss(at(70, 40).clone(), o.throws, this); }
       if (this.cd > 1.1) { me.scale.setScalar(1.06); }
       if (this.st > 14) { this.state = 'run'; this.st = 0; this.say('win', 3); }
