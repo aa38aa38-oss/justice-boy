@@ -1,75 +1,131 @@
-// 第一關頭目:菸霸阿北。煙霧護身時重砲打不動,要先用強力水柱沖散
+// 三位頭目。共用:登場、走位、破綻(被重砲打)、倒地大哭
 import * as THREE from 'three';
 import { Person } from './people.js';
-import img from './img/boss.png';
+import { flatMat, glowMat, toon } from './gfx.js';
+import { box, cyl, merge } from './geo.js';
+import img1 from './img/boss.png';
+import img2 from './img/boss2.png';
+import img3 from './img/boss3.png';
 
-const WALK = 1, CRY = 4, RAGE = 5, HP = 12, V = new THREE.Vector3(), rnd = (a) => (Math.random() - .5) * 2 * a;
-const LINES = {
-  throw: ['吃我的藍白拖!', '這雙跟我三十年了!', '拖鞋連發!'],
-  bomb: ['請你抽菸啦!哈哈哈!', '菸蒂炸彈!', '遍地開花!'],
-  charge: ['恁爸衝過去啦——!', '閃邊!不然撞飛你!'],
-  shield: ['再點五根!', '呼——看你怎麼打!'],
-  stun: ['咳咳咳!我的煙!', '咳…眼睛…睜不開…', '咳!菸都濕了!'],
-  crash: ['哎唷!我的腰!', '誰把香爐放這裡!'],
-  idle: ['來啊,里幹事'], cry: ['我的菸…我的面子…嗚哇啊啊!'], beat: ['我的菸…我的面子…嗚哇啊啊!'],
-};
+const WALK = 1, CRY = 4, RAGE = 5, V = new THREE.Vector3(), rnd = (a) => (Math.random() - .5) * 2 * a;
+const FLASH = new THREE.Color(0x6fb4ff), RED = new THREE.Color(0xff6a50);
 
-export class Boss extends Person {
-  constructor(scene) { super(scene, { img, x: 0, z: -91, h: 2.2, bad: 1, eyeY: 114, lines: LINES }); this.hide(); }
+class Boss extends Person {
+  constructor(scene, o) { super(scene, { bad: 1, x: 0, z: 0, ...o }); this.hide(); }
   get alive() { return this.state === 'boss'; }
-  get max() { return HP; }
-  get round() { return Math.min(2, (HP - this.hp) / 3 | 0); }
-  hide() { this.state = 'off'; this.root.visible = false; this.hp = HP; this.shield = 1; }
-  enter() { this.pos.set(-3.6, 0, -89); this.root.visible = true; this.state = 'pose'; this.hp = HP; this.shield = 1; this.stun = 0; this.act = 'move'; this.at0 = 0; this.cd = 1.6; this.n = 0; this.flash = 0; this.said = ''; this.judged = false; this.took = 0; this.bite = 0; }
+  get max() { return this.o.hp; }
+  get round() { return Math.min(1, (this.max - this.hp) / 3 | 0); } // 打掉一半血進入第二回合
+  hide() { this.state = 'off'; this.root.visible = false; this.hp = this.max; this.shield = 1; }
+  enter() { this.pos.set(this.o.x, 0, this.o.z); this.root.visible = true; this.state = 'pose'; this.hp = this.max; this.shield = 1; this.stun = 0; this.act = 'move'; this.at0 = 0; this.cd = 1.6; this.n = 0; this.flash = 0; this.said = ''; this.judged = false; this.took = 0; this.bite = 0; this.skid = 0; }
   fight() { this.state = 'boss'; this.go('move'); }
   go(a) { this.act = a; this.at0 = 0; this.n = 0; }
-
-  // 回傳 'smoke' 被煙擋、'wash' 沖煙、'hit' 命中、'weak' 沒用、'down' 倒下
+  down(line) { this.shield = 0; this.took = 0; this.go('stun'); this.stun = 5.2; this.say(line, 2.4); }
+  recover() { this.go('shield'); this.say('shield', 2.2); }
+  // 回傳 'block' 被擋、'wash' 有效果、'hit' 命中、'weak' 沒用、'down' 倒下
   take(kind, dir, fx) {
     if (this.state !== 'boss') return '';
-    if (this.act === 'stun') {
-      if (kind !== 1) return 'weak';
-      this.hp--; this.took++; this.flash = 1; this.vel.set(dir.x * 1.6, 0, dir.z * 1.6);
-      if (this.hp <= 0) { this.judged = true; super.hit(dir.x, dir.z, 8, false); return 'down'; }
-      if (this.took >= 3) { this.go('shield'); this.say('shield', 2.2); }
-      return 'hit';
-    }
-    if (kind === 1) return 'smoke';
-    if (this.act === 'shield') return 'wash';
-    this.shield -= 1 / (44 + this.round * 8); if (this.shield <= 0) this.down('stun'); return 'wash';
+    if (this.act !== 'stun') return this.guard(kind, dir, fx);
+    if (kind !== 1) return 'weak';
+    this.hp--; this.took++; this.flash = 1; this.vel.set(dir.x * 1.6, 0, dir.z * 1.6);
+    if (this.hp <= 0) { this.judged = true; super.hit(dir.x, dir.z, 8, false); return 'down'; }
+    if (this.took >= 3) this.recover();
+    return 'hit';
   }
-  down(line) { this.shield = 0; this.took = 0; this.go('stun'); this.stun = 4.6 - this.round * .4; this.say(line, 2.4); }
-
   update(dt, fx, eye) {
     if (this.state === 'off') return;
     if (this.state === 'fly' || this.state === 'cry') { if (this.state === 'cry') this.st = Math.min(this.st, 5); return super.update(dt, fx, eye); }
     this.t += dt; this.at0 += dt; this.sayT -= dt; if (this.sayT <= 0) this.said = ''; this.face(eye);
-    const me = this.mesh, p = this.pos, t = this.t, a = this.at0, k = this.round, go = (dx, dz) => { let hit = false; if (fx.arena(p.x + dx, p.z, .6)) p.x += dx; else hit = true; if (fx.arena(p.x, p.z + dz, .6)) p.z += dz; else hit = true; return hit; };
+    const me = this.mesh, p = this.pos, t = this.t, go = (dx, dz) => { let hit = false; if (fx.arena(p.x + dx, p.z, .6)) p.x += dx; else hit = true; if (fx.arena(p.x, p.z + dz, .6)) p.z += dz; else hit = true; return hit; };
     this.bite -= dt; this.flash = Math.max(0, this.flash - dt * 4);
     if (this.state === 'pose') { this.cell(0); me.scale.y = 1 + Math.sin(t * 2) * .01; }
     else if (this.act === 'stun') {
-      this.cell(CRY); me.rotation.z = Math.sin(t * 18) * .03; go(this.vel.x * dt, this.vel.z * dt); this.vel.multiplyScalar(1 - Math.min(1, dt * 6));
-      if ((this.stun -= dt) <= 0) { this.go('shield'); this.say('shield', 2.2); }
-    } else if (this.act === 'shield') { // 重新點菸
-      this.cell(0); this.shield = Math.min(1, this.shield + dt / 1.1); me.scale.setScalar(1 + Math.sin(t * 30) * .01); if (a > 1.2) { this.cd = .8; this.go('move'); }
+      this.cell(CRY); me.rotation.z = Math.sin(t * 18) * .03; go(this.vel.x * dt, this.vel.z * dt); this.vel.multiplyScalar(1 - Math.min(1, dt * 6)); if ((this.stun -= dt) <= 0) this.recover();
     } else if (this.act === 'move') {
       const s = t * 2.4 % 2 | 0; this.cell(WALK + (s ? 5 : 0)); me.position.y = Math.abs(Math.sin(t * 2.4 * Math.PI)) * .03;
-      const want = this.dist > 7.5 ? 1 : this.dist < 4.5 ? -.8 : 0, sp = (1.7 + k * .5) * dt, side = Math.sin(t * .55) > 0 ? 1 : -1;
+      const want = this.dist > 7.5 ? 1 : this.dist < 4.5 ? -.8 : 0, sp = (1.7 + this.round * .5) * dt, side = Math.sin(t * .55) > 0 ? 1 : -1;
       go((this.vx * want + this.rx * side * .8) * sp, (this.vz * want + this.rz * side * .8) * sp);
-      if ((this.cd -= dt) <= 0) { const r = Math.random(), n = this.last2 === 'charge' ? (r < .5 ? 'throw' : 'bomb') : r < .4 ? 'throw' : r < .7 ? 'bomb' : 'charge'; this.last2 = n; this.go(n); this.say(n, 2); if (n === 'charge') fx.warn(); }
-    } else if (this.act === 'throw') {
-      this.cell(RAGE); me.rotation.z = Math.sin(t * 16) * .05; if (a > .55 + this.n * .42 && this.n < 1 + k) { this.n++; fx.toss(this.at(70, 40).clone(), 'slipper', this); } if (a > 1.1 + k * .42) { this.cd = 1.7 - k * .35; this.go('move'); }
-    } else if (this.act === 'bomb') {
-      this.cell(0); if (a > .5 && !this.n) { this.n = 1; for (let i = 0; i < 2 + k; i++) fx.toss(this.at(80, 88).clone(), 'butt', this, i ? 3.2 : 0); } if (a > 1.2) { this.cd = 1.6 - k * .3; this.go('move'); }
-    } else if (this.act === 'charge') {
-      this.cell(RAGE); if (a < .95) { me.position.x = Math.sin(t * 60) * .03; this.cx = this.vx; this.cz = this.vz; } else {
-        me.position.x = 0; me.position.y = Math.abs(Math.sin(t * 14)) * .12; const sp = (8.5 + k * 1.2) * dt; if (Math.random() < dt * 40) fx.smoke(V.set(p.x, .15, p.z), 2);
-        if (this.dist < 1.35 && this.bite <= 0) { this.bite = 1.2; fx.hurt(12, this); }
-        if (go(this.cx * sp, this.cz * sp) && a > 1.1) { fx.crash(p); this.shield = Math.max(0, this.shield - .5); if (this.shield <= 0) this.down('crash'); else { this.cd = 1.5; this.say('crash', 2); this.go('move'); } } else if (a > 2.5) { this.cd = 1.3; this.go('move'); } }
-    }
-    // 煙霧護罩
-    const sh = this.shield; if (sh > 0 && Math.random() < dt * 70 * sh) { const q = Math.random() * 6.28, h = Math.random() * 1.9; fx.smoke(V.set(p.x + Math.cos(q) * .75, h + .1, p.z + Math.sin(q) * .75), 2.6 * sh + .6, new THREE.Vector3(-Math.sin(q) * .9 + rnd(.1), .35, Math.cos(q) * .9)); }
-    me.material.color.set(0xf4e6e6); if (this.flash > 0) me.material.color.lerp(V2, this.flash); else if (this.act === 'charge') me.material.color.lerp(RED, .35);
+      if ((this.cd -= dt) <= 0) { const a = this.o.moves.filter(m => m !== this.last2), n = a[Math.random() * a.length | 0]; this.last2 = n; this.go(n); this.say(n, 2); if (n === 'charge' || n === 'ring') fx.warn(); }
+    } else this.play(this.act, this.at0, this.round, dt, fx, go);
+    if (this.state === 'boss' || this.state === 'pose') this.aura(dt, fx);
+    me.material.color.set(0xf4e6e6); if (this.flash > 0) me.material.color.lerp(FLASH, this.flash); else if (this.act === 'charge') me.material.color.lerp(RED, .35);
+  }
+  // 直線衝撞:先抖動預告,再鎖定方向衝出去。回傳 true 表示撞到東西
+  rush(a, k, dt, fx, go, speed) {
+    const me = this.mesh, t = this.t, p = this.pos; this.cell(RAGE);
+    if (a < .95) { me.position.x = Math.sin(t * 60) * .03; this.cx = this.vx; this.cz = this.vz; return false; }
+    me.position.x = 0; me.position.y = Math.abs(Math.sin(t * 14)) * .12; const sp = speed * dt; if (Math.random() < dt * 40) fx.smoke(V.set(p.x, .15, p.z), 2);
+    if (this.dist < 1.35 && this.bite <= 0) { this.bite = 1.2; fx.hurt(10, this); this.bumped = true; }
+    return go(this.cx * sp, this.cz * sp) && a > 1.1;
+  }
+  aura() {} rest(cd) { this.cd = cd; this.go('move'); }
+}
+
+// ---------- 第一關 菸霸阿北:煙霧護身,先用水柱沖散 ----------
+export class Boss1 extends Boss {
+  constructor(scene) { super(scene, { img: img1, hp: 6, x: -3.6, z: -89, h: 2.2, eyeY: 114, moves: ['throw', 'bomb', 'charge'], lines: {
+    throw: ['吃我的藍白拖!', '這雙跟我三十年了!', '拖鞋連發!'], bomb: ['請你抽菸啦!哈哈哈!', '菸蒂炸彈!', '遍地開花!'], charge: ['恁爸衝過去啦——!', '閃邊!不然撞飛你!'], shield: ['再點五根!', '呼——看你怎麼打!'],
+    stun: ['咳咳咳!我的煙!', '咳…眼睛…睜不開…', '咳!菸都濕了!'], crash: ['哎唷!我的腰!', '誰把香爐放這裡!'], cry: ['我的菸…我的面子…嗚哇啊啊!'], beat: ['我的菸…我的面子…嗚哇啊啊!'] } }); }
+  get status() { return this.act === 'stun' ? ['破綻!重砲轟他', 1] : ['煙霧護身:用水柱沖', 0]; }
+  get tips() { return ['煙太濃!先用水柱沖散(Q)', '趁現在換重砲轟他!(Q)']; }
+  guard(kind) { if (kind === 1) return 'block'; if (this.act !== 'shield') { this.shield -= 1 / 36; if (this.shield <= 0) this.down('stun'); } return 'wash'; }
+  play(act, a, k, dt, fx, go) {
+    const me = this.mesh, t = this.t;
+    if (act === 'shield') { this.cell(0); this.shield = Math.min(1, this.shield + dt / 1.1); me.scale.setScalar(1 + Math.sin(t * 30) * .01); if (a > 1.2) this.rest(.8); }
+    if (act === 'throw') { this.cell(RAGE); me.rotation.z = Math.sin(t * 16) * .05; if (a > .55 + this.n * .42 && this.n < 1 + k) { this.n++; fx.toss(this.at(70, 40).clone(), 'slipper', this); } if (a > 1.1 + k * .42) this.rest(1.7 - k * .35); }
+    if (act === 'bomb') { this.cell(0); if (a > .5 && !this.n) { this.n = 1; for (let i = 0; i < 2 + k; i++) fx.toss(this.at(80, 88).clone(), 'butt', this, i ? 3.2 : 0); } if (a > 1.2) this.rest(1.6 - k * .3); }
+    if (act === 'charge') { if (this.rush(a, k, dt, fx, go, 8.5 + k * 1.2)) { fx.crash(this.pos); this.shield = Math.max(0, this.shield - .5); if (this.shield <= 0) this.down('crash'); else { this.say('crash', 2); this.rest(1.5); } } else if (a > 2.5) this.rest(1.3); }
+  }
+  aura(dt, fx) { const sh = this.shield, p = this.pos; if (sh > 0 && Math.random() < dt * 70 * sh) { const q = Math.random() * 6.28, h = Math.random() * 1.9; fx.smoke(V.set(p.x + Math.cos(q) * .75, h + .1, p.z + Math.sin(q) * .75), 2.6 * sh + .6, new THREE.Vector3(-Math.sin(q) * .9 + rnd(.1), .35, Math.cos(q) * .9)); } }
+}
+
+// ---------- 第二關 插隊大媽:菜籃車擋水,等她衝撞失控 ----------
+const SKID = 18;
+export class Boss2 extends Boss {
+  constructor(scene) { super(scene, { img: img2, hp: 6, x: 3, z: -78, h: 2, eyeY: 118, moves: ['charge', 'throw', 'cut', 'charge2'], lines: {
+    charge: ['借過借過!我趕時間!', '讓開!菜籃車沒煞車喔!', '前面的閃邊啦——!'], charge2: ['再來一趟!', '我先來的啦——!'], throw: ['高麗菜一顆五十,送你!', '蘿蔔也拿去!', '吃菜啦!'], cut: ['欸那個我先問一下~', '我只買一樣而已啦!', '我跟他一起的!'],
+    shield: ['年輕人不懂敬老!', '我插隊三十年沒輸過!', '菜籃車,擋!'], crash: ['哎唷喂呀!我的蘿蔔!', '誰把柱子種在這裡!'], slip: ['地板怎麼這麼滑——!', '煞不住了啦啊啊啊!'], cry: ['我排…我排就是了…嗚哇啊啊!'], beat: ['我排…我排就是了…嗚哇啊啊!'] } }); }
+  get status() { return this.act === 'stun' ? ['破綻!重砲轟她', 1] : this.act.startsWith('charge') ? ['用水柱沖到她打滑', 0] : ['菜籃車護身', 0]; }
+  get tips() { return ['菜籃車擋住了!等她衝撞失控', '趁現在換重砲轟她!(Q)']; }
+  guard(kind) { if (kind === 1) return 'block'; if (this.act.startsWith('charge')) { this.shield = 1 - ++this.skid / SKID; if (this.skid >= SKID) { this.skid = 0; this.down('slip'); } } return 'wash'; }
+  go(a) { super.go(a); if (a === 'move') { this.skid = 0; this.shield = 1; } this.bumped = false; this.root.visible = true; }
+  play(act, a, k, dt, fx, go) {
+    const me = this.mesh, t = this.t, p = this.pos;
+    if (act === 'shield') { this.cell(0); this.shield = 1; this.skid = 0; if (a > .9) this.rest(.7); }
+    if (act === 'charge' || act === 'charge2') { if (this.rush(a, k, dt, fx, go, 9 + k * 1.3)) { fx.crash(p); for (let i = 0; i < 4; i++) fx.junk('cabbage', V.set(p.x, 1, p.z).clone(), new THREE.Vector3(rnd(2.6), 2.4, rnd(2.6))); this.down('crash'); } else if (this.bumped && a > 1.4 || a > 3) this.rest(1.1); }
+    if (act === 'throw') { this.cell(0); me.rotation.z = Math.sin(t * 14) * .04; if (a > .5 + this.n * .45 && this.n < 2 + k) { this.n++; fx.toss(this.at(150, 110).clone(), 'cabbage', this, this.n > 1 ? 1.4 : 0); } if (a > 1.5 + k * .4) this.rest(1.4 - k * .3); }
+    if (act === 'cut') { // 一溜煙不見,突然插到你旁邊
+      this.cell(a < .5 ? WALK : RAGE); if (a > .5 && !this.n) { this.n = 1; for (let i = 0; i < 16; i++) fx.smoke(V.set(p.x + rnd(.4), Math.random() * 1.8, p.z + rnd(.4)), 1.8); this.root.visible = false; }
+      if (a > 1 && this.n === 1) { this.n = 2; const s = Math.random() < .5 ? 1 : -1; for (const q of [s, -s, 0]) { const x = p.x + this.vx * (this.dist - 1.9) + this.rx * q * 1.5, z = p.z + this.vz * (this.dist - 1.9) + this.rz * q * 1.5; if (fx.arena(x, z, .6)) { p.x = x; p.z = z; break; } } this.root.visible = true; for (let i = 0; i < 10; i++) fx.smoke(V.set(p.x + rnd(.4), Math.random() * 1.8, p.z + rnd(.4)), 1.6); }
+      if (a > 1.65 && this.n === 2) { this.n = 3; if (this.dist < 2.2) fx.hurt(7, this, '被大媽擠開了!'); } if (a > 2.1) this.rest(1.3 - k * .3); }
   }
 }
-const V2 = new THREE.Color(0x6fb4ff), RED = new THREE.Color(0xff6a50);
+
+// ---------- 第三關 噪音天王:先打爆喇叭,麥克風回授會讓他自己暈 ----------
+const SPK = [[[-7, -73], [7, -73]], [[-8.6, -80], [8.6, -80], [0, -70]]];
+export class Boss3 extends Boss {
+  constructor(scene) {
+    super(scene, { img: img3, hp: 6, x: 0, z: -80, h: 2.1, eyeY: 122, moves: ['ring', 'note', 'ring2'], lines: {
+      ring: ['啊~~~~~~♪', '聽我的真音——!', '這個音,全里都聽得到!'], ring2: ['副歌來了——!', '再高八度!'], note: ['音符送給你!', '點歌!點你!', '安可!安可!'], shield: ['備用喇叭!推出來!', '表演還沒結束!'],
+      stun: ['回授!回授啦!我的耳朵!', '吱——!誰把喇叭弄壞的!'], cry: ['我只是…想要有人聽我唱歌…嗚嗚!'], beat: ['我只是…想要有人聽我唱歌…嗚嗚!'] } });
+    const on = merge([0, 1].map(i => cyl(.36 - i * .1, .3 - i * .08, .06, i ? 0x9fe9ff : 0xff5fa2, 0, i ? 1.62 : .72, .46, Math.PI / 2, 0, 0, undefined, 20))), body = merge([box(1.15, 2.1, .85, 0x2b2350, 0, 1.12, 0), box(1.22, .1, .92, 0xffc53a, 0, 2.2, 0), box(1.22, .12, .92, 0x4b4470, 0, .06, 0), cyl(.46, .46, .05, 0x6a6393, 0, .72, .43, Math.PI / 2, 0, 0, undefined, 20), cyl(.34, .34, .05, 0x6a6393, 0, 1.62, .43, Math.PI / 2, 0, 0, undefined, 20)]);
+    this.parts = [0, 1, 2].map(() => { const g = new THREE.Group(), c = new THREE.Mesh(on, glowMat), b = new THREE.Mesh(body, flatMat); b.castShadow = true; g.add(b, c); g.visible = false; scene.add(g); return { g, c, hp: 0, pos: g.position, r: .75, h: 2.3, fall: 0 }; });
+  }
+  get status() { return this.act === 'stun' ? ['破綻!重砲轟他', 1] : [`先打壞喇叭 剩 ${this.live} 台`, 0]; }
+  get tips() { return ['喇叭還在響!先打壞喇叭', '趁現在換重砲轟他!(Q)']; }
+  get live() { return this.parts ? this.parts.filter(q => q.hp > 0).length : 0; }
+  hide() { super.hide(); if (this.parts) for (const q of this.parts) { q.g.visible = false; q.hp = 0; } }
+  enter() { super.enter(); this.setup(); }
+  setup() { const a = SPK[this.round]; this.parts.forEach((q, i) => { q.hp = a[i] ? 6 : 0; q.g.visible = !!a[i]; q.fall = 0; if (a[i]) { q.g.position.set(a[i][0], 0, a[i][1]); q.g.rotation.set(0, Math.atan2(-a[i][0], -62 - a[i][1]), 0); q.c.visible = true; } }); this.total = a.length * 6; this.shield = 1; }
+  guard(kind) { return kind === 1 ? 'block' : 'wash'; }
+  struck(q, kind, fx) { // 喇叭被打
+    if (q.hp <= 0 || this.state !== 'boss') return; q.hp -= kind === 1 ? 2 : .14; q.shake = .25; this.shield = Math.max(0, this.parts.reduce((s, o) => s + Math.max(0, o.hp), 0) / this.total);
+    if (q.hp <= 0) { q.hp = 0; q.c.visible = false; fx.boom(q.pos); if (!this.live) this.down('stun'); }
+  }
+  play(act, a, k, dt, fx) {
+    const me = this.mesh, t = this.t;
+    if (act === 'shield') { this.cell(RAGE); if (a > .7 && !this.n) { this.n = 1; this.setup(); for (const q of this.parts) if (q.hp) for (let i = 0; i < 12; i++) fx.smoke(V.set(q.pos.x + rnd(.7), Math.random() * 2, q.pos.z + rnd(.7)), 2); } if (a > 1.4) this.rest(1); }
+    if (act === 'ring' || act === 'ring2') { this.cell(0); me.scale.setScalar(1 + Math.sin(t * 34) * .015); if (a > .8 + this.n * .95 && this.n < 1 + k) { this.n++; fx.ring(this.pos.x, this.pos.z); } if (a > 1.5 + k * .95) this.rest(1.6 - k * .3); }
+    if (act === 'note') { this.cell(RAGE); me.rotation.z = Math.sin(t * 12) * .06; if (a > .5 + this.n * .4 && this.n < 2 + k) { this.n++; fx.toss(this.at(90, 60).clone(), 'note', this, this.n > 1 ? 1.5 : 0); } if (a > 1.4 + k * .4) this.rest(1.5 - k * .3); }
+  }
+  aura(dt, fx) { this.wv = (this.wv || 0) - dt; const beat = this.wv < 0; if (beat) this.wv = .55; for (const q of this.parts) { if (!q.g.visible) continue; q.shake = Math.max(0, (q.shake || 0) - dt); if (q.hp > 0) { q.g.rotation.x = q.shake ? Math.sin(this.t * 50) * .03 : 0; q.c.scale.setScalar(1 + (this.wv > .35 ? .02 : 0)); if (beat) fx.wave(V.set(q.pos.x + Math.sin(q.g.rotation.y) * .6, 1.5, q.pos.z + Math.cos(q.g.rotation.y) * .6), 1, 1.7); } else { q.fall = Math.min(1, q.fall + dt * 2.4); q.g.rotation.x = -1.45 * q.fall * q.fall; if (Math.random() < dt * 5) fx.smoke(V.set(q.pos.x, .6, q.pos.z), 1.6); } } }
+}

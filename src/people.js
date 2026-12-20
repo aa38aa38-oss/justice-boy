@@ -1,20 +1,6 @@
 // 路人:Gemini 繪製的立繪紙片,永遠面向玩家;會閒聊、走動、被打飛、跪哭、發火還手
 import * as THREE from 'three';
 import { tag, newId } from './geo.js';
-import uncle from './img/uncle.png';
-import office from './img/office.png';
-import punk from './img/punk.png';
-import worker from './img/worker.png';
-import lolli from './img/lolli.png';
-import grandma from './img/grandma.png';
-import tea from './img/tea.png';
-import phone from './img/phone.png';
-import driver from './img/driver.png';
-import chef from './img/chef.png';
-import vape from './img/vape.png';
-import rider from './img/rider.png';
-import grandpa from './img/grandpa.png';
-import volunteer from './img/volunteer.png';
 
 const CELL = 288, FOOT = 14, TALL = 236, SUN = Math.atan2(-17, 24); // 與 tools/sprites.py 相同
 export const IDLE = 0, WALK = 1, BACK = 2, FLY = 3, CRY = 4, RAGE = 5;
@@ -44,8 +30,9 @@ export class Person {
   reset() {
     const o = this.o, [x, z] = this.spot(); this.root.position.set(x, 0, z); this.root.visible = true; this.drop = 2 + Math.random() * 3; this.state = o.walk ? 'walk' : 'idle';
     this.soak = 0; this.st = 0; this.dirZ = o.walk ? (o.walk[1] > o.z ? 1 : -1) : 0; this.said = ''; this.sayT = 0; this.angry = false; this.stare = 0; this.slow = 0; this.cd = 0; this.stuck = 0; this.judged = false;
+    if (o.path) { this.pi = 0; this.wait = o.path[0][2] * (.3 + Math.random()); this.state = 'idle'; } this.nz = Math.random() * 3;
   }
-  spot() { const a = this.o.spots; return a && this.si ? a[(this.si - 1) % a.length] : [this.o.x, this.o.z]; }
+  spot() { if (this.o.path) return this.o.path[0]; const a = this.o.spots; return a && this.si ? a[(this.si - 1) % a.length] : [this.o.x, this.o.z]; }
   get pos() { return this.root.position; }
   get alive() { return this.state === 'idle' || this.state === 'walk' || this.state === 'rage'; }
   get need() { return this.state === 'rage' ? 18 : 9; }
@@ -59,22 +46,30 @@ export class Person {
   face(eye) { V.subVectors(eye, this.pos).setY(0); this.dist = V.length(); V.divideScalar(this.dist || 1); this.yaw = Math.atan2(V.x, V.z); this.vx = V.x; this.vz = V.z; this.rx = Math.cos(this.yaw); this.rz = -Math.sin(this.yaw); this.mesh.rotation.set(0, this.yaw, 0); this.mesh.position.y = 0; this.mesh.scale.set(1, 1, 1); }
   at(px, py) { const k = (px - CELL / 2) * this.m; return W.set(this.pos.x + this.rx * k + this.vx * .03, this.pos.y + (CELL - FOOT - py) * this.m, this.pos.z + this.rz * k + this.vz * .03); }
   // 在可走區域內移動;street 讓原本在馬路上的人不會摔進機車堆
-  slide(dx, dz, fx) { const p = this.pos, lim = Math.abs(this.o.x) < 3.95 && Math.abs(p.x) < 3.95 && p.z > -74 ? 3.9 : 99, x = clamp(p.x + dx, -lim, lim), z = p.z + dz; if (fx.open(x, p.z, .35)) p.x = x; if (fx.open(p.x, z, .35)) p.z = z; }
+  slide(dx, dz, fx) { const p = this.pos, lim = fx.lane && Math.abs(this.o.x) < 3.95 && Math.abs(p.x) < 3.95 && p.z > -74 ? 3.9 : 99, x = clamp(p.x + dx, -lim, lim), z = p.z + dz; if (fx.open(x, p.z, .35)) p.x = x; if (fx.open(p.x, z, .35)) p.z = z; }
 
   update(dt, fx, eye) {
     this.t += dt; this.st += dt; this.sayT -= dt; if (this.sayT <= 0) this.said = '';
     const t = this.t, o = this.o, pos = this.pos, me = this.mesh; this.face(eye); const { dist, rx, rz } = this, at = (x, y) => this.at(x, y);
-    const stride = (hz, dz, bob = .022) => { const s = t * hz % 2 | 0, back = dz * V.z < 0; this.cell((back ? BACK : WALK) + (s ? 5 : 0)); me.position.y = Math.abs(Math.sin(t * hz * Math.PI)) * bob; };
+    const stride = (hz, dz, bob = .022, dx = 0) => { const s = t * hz % 2 | 0, back = dz * V.z + dx * V.x < 0; this.cell((back ? BACK : WALK) + (s ? 5 : 0)); me.position.y = Math.abs(Math.sin(t * hz * Math.PI)) * bob; };
 
-    if (this.state === 'walk') {
+    if (this.state === 'walk' && o.path) { // 照路線走:插隊、抽號碼牌
+      const q = o.path[this.pi], dx = q[0] - pos.x, dz = q[1] - pos.z, d = Math.hypot(dx, dz), sp = (q[4] || 1.5) * dt;
+      if (d < sp + .02) { pos.x = q[0]; pos.z = q[1]; this.state = 'idle'; this.wait = q[2]; if (q[3] && dist < 17) { this.say(q[3], 2.8); if (q[3] === 'cut' && o.crowd) o.crowd.forEach((c, i) => { if (c.state === 'idle' && Math.random() < .75) c.nag = .7 + i * .8; }); } }
+      else { pos.x += dx / d * sp; pos.z += dz / d * sp; stride(o.sneak ? 3 : 2.3, dz / d, .022, dx / d); }
+    } else if (this.state === 'walk') {
       pos.z += this.dirZ * 1.15 * dt; const [a, b] = o.walk; if (pos.z > Math.max(a, b)) this.dirZ = -1; if (pos.z < Math.min(a, b)) this.dirZ = 1; stride(2.1, this.dirZ);
     }
-    if (this.state === 'idle') { this.cell(IDLE); me.scale.y = 1 + Math.sin(t * 1.7) * .006; }
+    if (this.state === 'idle') { if (o.path && (this.wait -= dt) < 0) { this.pi = (this.pi + 1) % o.path.length; this.state = 'walk'; } if (this.nag && (this.nag -= dt) <= 0) { this.nag = 0; this.say('nag', 2.2); } this.cell(IDLE); me.scale.y = 1 + Math.sin(t * 1.7) * .006; }
     if (this.state === 'idle' || this.state === 'walk') {
       const back = this.f === BACK || this.f === BACK + 5, tip = o.tip;
       if (tip && !back && Math.random() < dt * 8) fx.smoke(at(tip[0], tip[1]), o.faint ? .4 : .75, new THREE.Vector3(rx * (tip[0] < 144 ? -.15 : .15), .45, 0));
       if (o.puff && !back && t * .28 % 1 < .13 && Math.random() < dt * 26) fx.smoke(at(152, 100), .9 * (o.fat || 1), new THREE.Vector3(rx * .9 + V.x * .3, .25, rz * .9 + V.z * .3));
-      if (o.litter && (this.drop -= dt) < 0) { this.drop = 4.5 + Math.random() * 4; if (dist < 26) { fx.butt(at(o.litter[0], o.litter[1]), new THREE.Vector3(-rx * 1.5 + V.x * .7, 1.5, -rz * 1.5 + V.z * .7)); if (dist < 9) this.say('drop', 2); } }
+      if (o.litter && (this.drop -= dt) < 0) { this.drop = 4.5 + Math.random() * 4; if (dist < 26) { fx.junk(o.junk || 'butt', at(o.litter[0], o.litter[1]), new THREE.Vector3(-rx * 1.5 + V.x * .7, 1.5, -rz * 1.5 + V.z * .7)); if (dist < 9) this.say('drop', 2); } }
+      if (o.noise) { // 手機開擴音:一陣一陣冒出聲波
+        this.nz -= dt; const c = (t + this.H * 9) % 7; if (!back && c < 5.4 && this.nz < 0) { this.nz = .5; if (dist < 30) fx.wave(at(o.noise[0], o.noise[1]), o.noise[3] || .62); if (dist < 13) fx.blare(o.noise[2], 1 - dist / 13, this); }
+      }
+      if (o.dance) { me.position.y = Math.abs(Math.sin(t * 5)) * .07; me.rotation.z = Math.sin(t * 5) * .06; }
       if ((this.talk -= dt) < 0) { this.talk = 8 + Math.random() * 9; if (dist < 9) this.say('idle', 3); }
       if (o.touchy) { // 一直盯著他看,他會自己發火
         this.stare = dist < 2.8 ? this.stare + dt : 0; if (this.stare > 1.6 && this.stare - dt <= 1.6) this.say('stare', 2); if (this.stare > 4.2) this.rage();
@@ -110,79 +105,3 @@ export class Person {
     me.material.color.copy(DRY).lerp(WET, clamp(this.soak / this.need, 0, 1) * .7); if (this.state === 'fly' || this.state === 'cry') me.material.color.lerp(WET, .45); if (this.state === 'rage' && this.slow <= 0) me.material.color.lerp(MAD, .25);
   }
 }
-
-// bad 該不該制裁;why 判斷理由;fight 被打後發火還手的機率;throws 遠距離丟的東西
-export const CAST = [
-  { img: uncle, x: -2.15, z: -3.6, tip: [95, 86], puff: 1, bad: 1, type: 'smoke', spots: [[-2.3, -30.5], [2.4, -66]], why: '公車站禁止吸菸', pts: 100, fight: .75, throws: 'slipper', speed: 3.2, eyeY: 116, lines: {
-    idle: ['等公車抽一根剛剛好啦', '煙飄過去?你站遠一點嘛', '我抽四十年了,身體好好的!咳咳'],
-    cry: ['哇啊啊我戒了啦!', '我阿公都沒這樣噴過我!', '藍白拖都沖走了啦!'],
-    rage: ['恁爸的藍白拖沒在怕的!', '少年仔你混哪裡的!', '看我的拖鞋飛彈!'],
-    beat: ['拖鞋丟完了…我認輸…', '好啦好啦我去旁邊抽…不是,我不抽了!'], win: ['哼!回家看八點檔!', '算你走運,公車來了!'] } },
-  { img: office, x: .95, z: -13, walk: [-30, 4], tip: [129, 104], puff: 1, bad: 1, type: 'smoke', why: '邊走邊抽,煙飄整條街', pts: 200, fight: .4, speed: 3.6, eyeY: 131, lines: {
-    idle: ['報表…還有三份報表…', '抽完這根就回去加班', '主管又已讀不回了'],
-    cry: ['我明天還要上班!', '我的簡報全濕了!', '這件襯衫是貸款買的!'],
-    rage: ['我忍主管十年了!輪到你!', '吃我的公事包啦!', '加班費算你頭上!'],
-    beat: ['比開會還痛苦…', '幫我跟公司請假…'], win: ['舒壓完畢,回去打卡。', '痛快!比按摩還有效!'] } },
-  { img: punk, x: 2.55, z: -10.6, tip: [190, 90], bad: 1, type: 'smoke', spots: [[-19, -42.6], [2.5, -46.5]], touchy: 1, why: '就站在禁菸牌旁邊抽', pts: 100, fight: .9, speed: 4, eyeY: 127, lines: {
-    idle: ['禁菸牌?我不識字啦', '這根抽完再一根,怎樣', '我可是這條街最帥的'],
-    stare: ['看什麼看?', '你是在瞄哪裡?'],
-    cry: ['不要告訴我媽媽!', '我的髮型——!漂很貴欸!', '我只是想裝酷而已嗚嗚!'],
-    rage: ['你完蛋了,我滑板超硬!', '敢噴我頭髮?!', '來啊!單挑啊!'],
-    beat: ['滑板斷了…心也碎了…', '大哥對不起,我國中而已…才怪,我24…'], win: ['記住我的臉!', '嘖,帥哥不跟你計較。'] } },
-  { img: worker, x: 2.75, z: -8, tip: [214, 96], puff: 1, why: '他乖乖站在吸菸區', pts: -100, fight: .5, speed: 3.3, eyeY: 130, lines: {
-    idle: ['吸菸區抽才有水準', '休息十分鐘,等等還要灌漿', '菸蒂我都自己帶走喔'],
-    cry: ['我有站在框框裡欸!', '我守法也要被噴?!', '我的便當泡湯了啦!'],
-    rage: ['這裡是吸菸區!看清楚啦!', '三角錐不是擺好看的!', '跟我去看地上那條線!'],
-    beat: ['守規矩的人最委屈…', '我要打 1999 申訴…'], win: ['下次看清楚再噴!', '好了,開工開工。'] } },
-  { img: lolli, x: -1.15, z: -9.6, h: 1.64, why: '她吃的是棒棒糖', pts: -150, fight: .35, speed: 3.4, eyeY: 130, lines: {
-    idle: ['草莓口味最棒了!', '舔~等朋友等好久喔', '這支是夜市買的!'],
-    cry: ['我的棒棒糖——!', '這是糖果!糖果啦!', '我才剛剝開包裝紙欸!'],
-    rage: ['還我草莓口味!', '包包攻擊!裡面有磚頭書!', '你眼睛長在水管上嗎!'],
-    beat: ['嗚…你要賠我十支…', '我再也不相信大叔了…'], win: ['哼!我去買新的!', '朋友來了,先放過你。'] } },
-  { img: grandma, x: -3.05, z: -11.35, h: 1.5, tip: [142, 122], faint: 1, why: '阿嬤在拜拜!', pts: -200, fight: .85, speed: 3, eyeY: 124, lines: {
-    idle: ['保庇阮孫考上公務員…', '土地公啊,明牌報一下', '這香是檀香,很好的喔'],
-    cry: ['夭壽喔——!', '我的香都熄去了啦!', '土地公你有看到齁!'],
-    rage: ['沒大沒小!雞毛撢子伺候!', '我打你這個不肖孫!', '跪下!給土地公道歉!'],
-    beat: ['阿嬤沒力氣了…金孫救我…', '你會被雷公劈啦…'], win: ['去給我擲筊懺悔!', '算了,阿嬤要回去煮飯。'] } },
-  { img: tea, x: 1.55, z: -17.5, h: 1.66, why: '她喝的是珍珠奶茶', pts: -150, fight: .45, throws: 'tea', speed: 3.2, eyeY: 128, lines: {
-    idle: ['微糖微冰,人生剛好', '排了四十分鐘才買到', '珍珠今天煮得好Q'],
-    cry: ['我的珍奶啊啊!', '變成全糖全水了啦!', '那是最後一杯欸!'],
-    rage: ['珍珠砲彈,發射!', '冒著煙的是冰塊啦!', '你知道我排多久嗎!'],
-    beat: ['珍珠…一顆都不剩了…', '賠我一杯大杯加布丁…'], win: ['再去排一次啦,氣死!', '記得擦乾淨,會黏。'] } },
-  { img: phone, x: -.9, z: -24, walk: [-34, -13], h: 1.7, why: '他只是在滑手機', pts: -150, fight: .4, speed: 3.8, eyeY: 121, lines: {
-    idle: ['等等,這關快過了', '哇靠,又歪掉了', '電量剩 3% 還能撐'],
-    cry: ['我抽到五星了欸!', '手機才剛買三天!', '我的連線啊——要掛網了!'],
-    rage: ['你害我斷線!', '現實 PVP 來啊!', '賠我三萬二!'],
-    beat: ['遊戲結束…我輸了…', '手機…拿去泡米…'], win: ['GG,下次組隊再打。', '先這樣,活動快結束了。'] } },
-  // ---- 第一關新增 ----
-  { img: driver, x: 1.35, z: -38.6, tip: [56, 108], litter: [50, 106], bad: 1, type: 'litter', spots: [[-2.2, -24.5], [2.3, -58]], why: '菸蒂直接彈到馬路上', pts: 200, fight: .6, speed: 3.6, eyeY: 111, lines: {
-    idle: ['跑一天車,抽根菸提神', '客人說要去哪?我先抽完', '這條街我開三十年了'], drop: ['彈一下就好,有人會掃啦', '馬路這麼大,丟一根而已'],
-    cry: ['我的計程車洗車免錢喔?!', '我毛巾不是拿來擦這個的!', '跳表!這個要跳表啦!'],
-    rage: ['方向盤鎖看過沒有!', '我載過的流氓比你多!', '下車!單挑!'],
-    beat: ['我回去乖乖裝菸灰缸…', '運匠認輸,車資免收…'], win: ['有客人叫車,先走!', '算你好運,綠燈了!'] } },
-  { img: chef, x: 14.2, z: -13.6, tip: [120, 98], puff: 1, bad: 1, type: 'smoke', spots: [[-2.2, -46.5], [13.6, -11.6]], why: '煮麵的手,拿著菸在後門抽', pts: 200, fight: .65, speed: 3.1, eyeY: 111, lines: {
-    idle: ['這鍋湯頭熬八小時…呼~', '菸灰掉進去叫提味', '後門而已,客人又看不到'],
-    cry: ['我的高湯被稀釋了!', '衛生局不要來啊啊!', '帽子都濕了怎麼煮麵!'],
-    rage: ['鐵鍋伺候!大火快炒你!', '今天加菜,就是你!', '敢鬧我廚房?!'],
-    beat: ['我去洗手…洗三次…', '招牌要改成無菸牛肉麵了…'], win: ['麵要糊了,不跟你玩!', '出餐啦!'] } },
-  { img: vape, x: -14.6, z: -41.6, h: 1.66, tip: [98, 120], puff: 1, fat: 1.7, bad: 1, type: 'vape', spots: [[2.3, -33], [-16.8, -43.4]], why: '電子煙在台灣也是違法的', pts: 250, fight: .55, speed: 3.9, eyeY: 108, lines: {
-    idle: ['這是水蒸氣啦,葡萄口味', '再夾一次,這隻一定中', '電子煙又不是菸'],
-    cry: ['我的限量機進水了啦!', '夾了兩千塊都沒這麼想哭!', '妝!我的妝!'],
-    rage: ['雨傘開大絕!', '你懂不懂什麼叫潮!', '賠我葡萄口味!'],
-    beat: ['原來…電子煙也不行喔…', '我戒,我改吃葡萄軟糖…'], win: ['無聊,我要去夾娃娃了。', '下次再吐個煙圈給你看!'] } },
-  { img: rider, x: -2.2, z: -60.5, tip: [112, 100], litter: [46, 130], bad: 1, type: 'litter', spots: [[2.1, -28.5], [-2.2, -48.5]], why: '菸蒂丟進機車堆,會失火', pts: 200, fight: .45, speed: 4.1, eyeY: 124, lines: {
-    idle: ['這單又要爬六樓…', '餐還沒好,先來一根', '取餐碼幾號啊…'], drop: ['丟這邊剛好,沒人看到', '水溝在哪?算了丟地上'],
-    cry: ['餐點全泡湯了啊啊!', '客人要給我一顆星了!', '我的保溫箱變魚缸了!'],
-    rage: ['保溫箱壓頂!', '你耽誤我接單!', '超時罰款你付啦!'],
-    beat: ['我把菸蒂撿起來就是了…', '今天收工…不跑了…'], win: ['有新單!閃人!', '下次給你負評!'] } },
-  { img: grandpa, x: 1.85, z: -52, h: 1.62, tip: [112, 98], faint: 1, why: '阿公只是在喝熱茶', pts: -200, fight: .5, speed: 2.8, eyeY: 120, lines: {
-    idle: ['高山茶,慢慢喝才會回甘', '燙燙燙…吹一下', '少年仔,坐下來泡茶啦'],
-    cry: ['我的春茶啊——!', '冒煙的是茶啦!是茶!', '八十歲了還被水噴…'],
-    rage: ['茶壺也是會飛的!', '太極拳第一式!', '不敬老!不敬老啊!'],
-    beat: ['唉…茶涼了,人也涼了…', '你這個年輕人沒有慧根…'], win: ['罷了,再泡一壺。', '哼,老夫不與你計較。'] } },
-  { img: volunteer, x: -1.7, z: -35.8, h: 1.6, why: '志工媽媽在撿菸蒂', pts: -250, fight: .6, speed: 3.2, eyeY: 107, lines: {
-    idle: ['又一根!今天第三百根了', '不是我丟的喔,我是撿的', '地上乾乾淨淨多好'],
-    cry: ['我在做環保欸!', '袋子破了啦,又要重撿!', '好心被水沖!'],
-    rage: ['掃把不是只會掃地!', '我連你一起回收!', '垃圾分類,你是哪一類!'],
-    beat: ['志工時數我不要了…', '你來掃,你來掃啦…'], win: ['那邊還有菸蒂,先去忙!', '哼,下次找里長投訴你!'] } },
-];

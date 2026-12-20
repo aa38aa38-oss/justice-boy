@@ -7,7 +7,9 @@ from scipy import ndimage as nd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CELL, FOOT, TALL = 288, 14, 236  # 格子邊長、腳底離格底、站立身高(像素)
-NAMES = ['uncle', 'office', 'punk', 'worker', 'lolli', 'grandma', 'tea', 'phone', 'boss', 'driver', 'chef', 'vape', 'rider', 'grandpa', 'volunteer']
+NAMES = ['uncle', 'office', 'punk', 'worker', 'lolli', 'grandma', 'tea', 'phone', 'boss', 'driver', 'chef', 'vape', 'rider', 'grandpa', 'volunteer',
+  'boss2', 'sales', 'eater', 'intern', 'tourist', 'gym', 'lady', 'chief', 'squid', 'dogman', 'boss3', 'gamer', 'insure', 'dancer', 'quiet', 'video']
+ALONE = ['eater', 'lady', 'chief']  # 待機格只留人,丟出去的垃圾由遊戲產生
 
 def key(rgb):
     f = rgb.astype(np.float32); r, g, b = f[..., 0], f[..., 1], f[..., 2]
@@ -16,11 +18,11 @@ def key(rgb):
     f[..., 1] = np.minimum(g, np.maximum(r, b) + 4)
     return f, a
 
-def figure(rgb):
+def figure(rgb, big=.02):
     f, a = key(rgb)
     lab, n = nd.label(a > .6)
     size = nd.sum(np.ones_like(lab), lab, range(1, n + 1))
-    keep = np.isin(lab, 1 + np.flatnonzero(size > size.max() * .02))
+    keep = np.isin(lab, 1 + np.flatnonzero(size > size.max() * big))
     a = a * nd.binary_dilation(keep, iterations=2)
     ys, xs = np.where(a > .6)
     return f, a, (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
@@ -55,7 +57,7 @@ for n in sys.argv[1:] or NAMES:
     h, w = im.shape[0] // 2, im.shape[1] // 3
     cells, s = [], None
     for i in range(6):
-        f, a, b = figure(im[i // 3 * h:(i // 3 + 1) * h, i % 3 * w:(i % 3 + 1) * w])
+        f, a, b = figure(im[i // 3 * h:(i // 3 + 1) * h, i % 3 * w:(i % 3 + 1) * w], .5 if i == 0 and n in ALONE else .02)
         if s is None: s = TALL / (b[3] - b[1])
         xs = np.where(a[b[1]:b[3]] > .6)[1]; cx = np.median(xs)   # 以身體重心置中
         cells.append(shrink(f, a, b, s, CELL, CELL, CELL / 2 - (cx - b[0]) * s, CELL - FOOT))

@@ -4,20 +4,20 @@ import { toon, flatMat, glowMat, canvasTex, rng } from './gfx.js';
 import { Batch, box, cyl, ball, plane, loft, tube, newId, place, tag } from './geo.js';
 
 const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
-const R = rng(2024), pick = (a) => a[R() * a.length | 0];
-const glowTex = (t, k = .95) => toon({ map: t, emissiveMap: t, emissive: new THREE.Color(k, k, k), color: 0x555555 });
+let R = rng(2024); const pick = (a) => a[R() * a.length | 0];
+export const glowTex = (t, k = .95) => toon({ map: t, emissiveMap: t, emissive: new THREE.Color(k, k, k), color: 0x555555 });
 const WALL = 6.7, UP = 4.25, FLOOR = 3, U = 5, N = 20, Z0 = 25;
 // 可走區域 [x0, x1, z0, z1]:老街、右巷(餐廳後門)、左巷(娃娃機)、盡頭廟埕
 const ALLEYS = [{ s: 1, i: 7, z: -12.5, end: 24 }, { s: -1, i: 13, z: -42.5, end: 22 }], END = -75, PLAZA = 12.8, BACK = -95.2;
 const ZONES = [[-6.5, 6.5, END - 2, 23.8], [-PLAZA, PLAZA, BACK, END], ...ALLEYS.map(a => a.s > 0 ? [3, a.end, a.z - 2.4, a.z + 2.4] : [-a.end, -3, a.z - 2.4, a.z + 2.4])];
-export const isOpen = (x, z, r = 0) => ZONES.some(q => x > q[0] + r && x < q[1] - r && z > q[2] + r && z < q[3] - r);
+const isOpen = (x, z, r = 0) => ZONES.some(q => x > q[0] + r && x < q[1] - r && z > q[2] + r && z < q[3] - r);
 
 // ---------- 貼圖 ----------
 function noise(g, w, h, cols, n, s = 1) {
   for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(R() * w | 0, R() * h | 0, 1 + (R() * s | 0), 1 + (R() * s | 0)); }
 }
 
-const asphalt = () => canvasTex(256, 256, (g, w, h) => {
+export const asphalt = () => canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#5d5683'; g.fillRect(0, 0, w, h);
   noise(g, w, h, ['#564f7b', '#655e8e', '#524a75', '#6a6393'], 2600, 3);
   g.fillStyle = '#544d78'; g.fillRect(30, 60, 74, 120);
@@ -29,7 +29,7 @@ const asphalt = () => canvasTex(256, 256, (g, w, h) => {
   }
 }, { repeat: true });
 
-const floorTile = () => canvasTex(64, 64, (g) => {
+export const floorTile = () => canvasTex(64, 64, (g) => {
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
     const o = (x + y) % 2;
     g.fillStyle = o ? '#c9928f' : '#9c5f7c'; g.fillRect(x * 16, y * 16, 16, 16);
@@ -38,11 +38,11 @@ const floorTile = () => canvasTex(64, 64, (g) => {
   }
 }, { repeat: true });
 
-const WALLS = [['#e9c9a8', '#d3ab90', '#f7dfc0'], ['#e6a7a4', '#c98390', '#f7c2b5'], ['#a9c6b8', '#84a5a3', '#c6dccb'],
+export const WALLS = [['#e9c9a8', '#d3ab90', '#f7dfc0'], ['#e6a7a4', '#c98390', '#f7c2b5'], ['#a9c6b8', '#84a5a3', '#c6dccb'],
   ['#d9d0dc', '#b4a6c4', '#efe8ea'], ['#c97a63', '#a65a58', '#dd9377'], ['#9fb3d6', '#7b8bbb', '#bccbe6']];
 
 // 一層樓 5m x 3m;分顏色圖與發光圖
-function facade(pal, style) {
+export function facade(pal, style) {
   const W = 200, H = 120, lit = [R() < .55, R() < .55];
   const draw = (em) => (g) => {
     const f = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
@@ -106,7 +106,7 @@ export function textSign(txt, w, h, bg, fg, opt = {}) {
 }
 
 // 店面 5m x 3.3m
-function shopFront(kind) {
+export function shopFront(kind) {
   const W = 260, H = 166;
   const t = canvasTex(W, H, (g) => {
     const f = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, Math.ceil(w), Math.ceil(h)); };
@@ -170,10 +170,10 @@ function shopFront(kind) {
   return glowTex(t, kind === 'shutter' ? .12 : .72);
 }
 
-function decal(w, h, draw) { const m = toon({ map: canvasTex(w, h, draw, { snap: 1 }), alphaTest: .5 }); m.userData.noCast = true; return m; }
+export function decal(w, h, draw) { const m = toon({ map: canvasTex(w, h, draw, { snap: 1 }), alphaTest: .5 }); m.userData.noCast = true; return m; }
 
 // ---------- 機車 ----------
-function scooter(col) {
+export function scooter(col) {
   const id = newId(), dk = 0x2b2547, g = [];
   for (const z of [-.58, .58]) g.push(cyl(.24, .24, .11, dk, 0, .24, z, 0, 0, Math.PI / 2, newId(), 14), cyl(.12, .12, .13, 0xc9c6dc, 0, .24, z, 0, 0, Math.PI / 2, undefined, 10));
   g.push(box(.3, .09, .6, dk, 0, .31, .1, 0, 0, 0, id));
@@ -188,6 +188,7 @@ function scooter(col) {
 }
 
 export function buildCity(scene) {
+  R = rng(2024);
   const B = new Batch(), col = [];
   const F = (...g) => B.add(flatMat, ...g), G = (...g) => B.add(glowMat, ...g);
   const solid = (x, z, w, d) => col.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]);
@@ -415,7 +416,7 @@ export function buildCity(scene) {
 
   temple();
   B.build(scene);
-  return { col, hydrant: hy };
+  return { col, isOpen };
 
   // ---------- 兩條後巷 ----------
   function backAlleys() {

@@ -148,11 +148,11 @@ export function makeSky() {
   });
   t.generateMipmaps = false; t.minFilter = THREE.NearestFilter; t.wrapS = THREE.RepeatWrapping;
   const m = new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: t }, time: { value: 0 } },
+    glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: t }, tint: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: 'out vec3 d; void main(){ d=position; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); }',
-    fragmentShader: `in vec3 d; uniform sampler2D t; layout(location=0) out vec4 c; layout(location=1) out vec4 gi;
+    fragmentShader: `in vec3 d; uniform sampler2D t; uniform vec3 tint; layout(location=0) out vec4 c; layout(location=1) out vec4 gi;
       void main(){ vec3 n=normalize(d); float a=atan(n.x,-n.z)/6.2831853+.5; float e=n.y/length(n.xz); float v=.14+e*.62;
-      c=vec4(textureLod(t,vec2(a,clamp(v,0.,.998)),0.).rgb,1.); gi=vec4(0.,0.,0.,500.); }`,
+      c=vec4(textureLod(t,vec2(a,clamp(v,0.,.998)),0.).rgb*tint,1.); gi=vec4(0.,0.,0.,500.); }`,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), m); mesh.frustumCulled = false; mesh.renderOrder = -10;
   return mesh;
