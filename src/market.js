@@ -9,10 +9,10 @@ const ZONES = [[-EDGE, EDGE, END - 2, 13], [-ARENA, ARENA, BACK, END]];
 const isOpen = (x, z, r = 0) => ZONES.some(q => x > q[0] + r && x < q[1] - r && z > q[2] + r && z < q[3] - r);
 // 名稱、副標、招牌底色、字色、棚布兩色、食物樣式
 const STALLS = [
-  ['雞排', '比臉還大', '#e3203c', '#ffe86a', 0xe8394f, 0xfff4e4, 'cutlet'], ['蚵仔煎', '古早味', '#118a74', '#fff3b8', 0x2fb094, 0xfff4e4, 'pan'], ['珍珠奶茶', '半糖少冰', '#ff5a8c', '#fff6cf', 0xff7fb2, 0xfff4e4, 'cup'],
-  ['烤魷魚', '現烤', '#e8641b', '#fff5cc', 0xff8a2e, 0x3a2f58, 'skewer'], ['射氣球', '十發一百', '#2c4fc0', '#ffe36a', 0x2f8fe0, 0xffd04a, 'balloon'], ['糖葫蘆', '酸酸甜甜', '#c01f48', '#ffffff', 0xe8394f, 0xffd04a, 'candy'],
-  ['章魚燒', '爆漿', '#ffc21f', '#c01f3c', 0xffc53a, 0xe8394f, 'ball'], ['地瓜球', 'QQ 彈彈', '#6a1fb8', '#ffe36a', 0x8a4fd8, 0xfff4e4, 'ball'], ['滷味', '越滷越香', '#7a2a1a', '#ffd98a', 0x9c4a2e, 0xffd04a, 'pan'],
-  ['撈金魚', '撈到就帶走', '#1b7fd0', '#ffffff', 0x5ad1ff, 0xfff4e4, 'fish'], ['臭豆腐', '香到隔壁里', '#3a7a2a', '#fff3b8', 0x58a848, 0xfff4e4, 'pan'], ['香腸', '骰子十八啦', '#b5172e', '#ffe36a', 0xd2283c, 0xffc53a, 'skewer'],
+  ['前男友雞排', '渣到掉渣', '#e3203c', '#ffe86a', 0xe8394f, 0xfff4e4, 'cutlet', '雞'], ['蚵仔煎熬', '等到你懷疑人生', '#118a74', '#fff3b8', 0x2fb094, 0xfff4e4, 'pan', '蚵'], ['珍珠奶奶茶', '阿嬤親手搖', '#ff5a8c', '#fff6cf', 0xff7fb2, 0xfff4e4, 'cup', '奶'],
+  ['被炒魷魚', '老闆也失業過', '#e8641b', '#fff5cc', 0xff8a2e, 0x3a2f58, 'skewer', '魷'], ['射了就走', '射不中不要哭', '#2c4fc0', '#ffe36a', 0x2f8fe0, 0xffd04a, 'balloon', '射'], ['糖糊塗', '算錯錢不退', '#c01f48', '#ffffff', 0xe8394f, 0xffd04a, 'candy', '糖'],
+  ['章魚發燒', '39 度半', '#ffc21f', '#c01f3c', 0xffc53a, 0xe8394f, 'ball', '燒'], ['地瓜求求你', '拜託買一包', '#6a1fb8', '#ffe36a', 0x8a4fd8, 0xfff4e4, 'ball', '瓜'], ['魯蛇滷味', '越魯越入味', '#7a2a1a', '#ffd98a', 0x9c4a2e, 0xffd04a, 'pan', '魯'],
+  ['撈金不撈魚', '老闆只想撈錢', '#1b7fd0', '#ffffff', 0x5ad1ff, 0xfff4e4, 'fish', '撈'], ['比腳臭豆腐', '里長聞到搬家', '#3a7a2a', '#fff3b8', 0x58a848, 0xfff4e4, 'pan', '臭'], ['你很香腸', '烤到老闆失戀', '#b5172e', '#ffe36a', 0xd2283c, 0xffc53a, 'skewer', '腸'],
 ];
 
 export function buildMarket(scene) {
@@ -24,7 +24,7 @@ export function buildMarket(scene) {
   for (let i = 0; i < 26; i++) { const m = toon({ color: pick([0x8a4a9c, 0x4a5ab0, 0xa8506a, 0x9c7040]), emissive: 0x1a0a30 }); m.userData.noCast = 1; const g = place(new THREE.CircleGeometry(.5 + R() * .7, 14).toNonIndexed(), 0, 0, 0, -Math.PI / 2); g.scale(1, 1, .5 + R() * .4); g.setAttribute('aId', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); B.add(m, place(g, (R() - .5) * 11, .012 + i * .0003, 8 - R() * 64)); }
 
   // ---------- 攤位 ----------
-  const signs = STALLS.map(([n, sub, bg, fg]) => [textSign(n, 220, 64, bg, fg, { sub, sh: '#00000055', k: 1.05 }), textSign(n[0], 64, 64, bg, fg, { bw: 4, k: 1 })]);
+  const signs = STALLS.map(([n, sub, bg, fg, , , , ch]) => [textSign(n, 290, 88, bg, fg, { sub, sh: '#00000055', k: 1.05, ss: .27 }), textSign(ch, 64, 64, bg, fg, { bw: 4, k: 1 })]);
   const awn = {}, awning = (a, b) => awn[a + '_' + b] ||= toon({ side: THREE.DoubleSide, map: canvasTex(64, 16, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = '#' + (i % 2 ? a : b).toString(16).padStart(6, '0'); g.fillRect(i * 8, 0, 8, 16); } }), emissive: 0x3a2030 });
   const steam = [];
   const stall = (k, x, z, face) => { // face:攤位正面朝向的角度
@@ -33,7 +33,7 @@ export function buildMarket(scene) {
     for (const a of [-1.6, 1.6]) for (const b of [-.95, .45]) f(tube([a, 0, b], [a, 2.5, b], .035, 0x8f98c0));
     const cloth = new THREE.PlaneGeometry(3.6, 1.9); B.add(awning(c1, c2), T(place(tagAll(cloth), 0, 2.52, -.1, -Math.PI / 2 + .24)));
     for (let i = 0; i < 9; i++) f(cyl(.2, .2, .03, i % 2 ? c1 : c2, -1.6 + i * .4, 2.28, .82, Math.PI / 2, 0, 0, undefined, 10));
-    B.add(signs[k][0], T(plane(2.9, .84, 0, 3.02, .5))); f(box(3, .94, .12, 0x2a2048, 0, 3.02, .42));
+    B.add(signs[k][0], T(plane(3.3, 1, 0, 3.08, .5))); f(box(3.4, 1.1, .12, 0x2a2048, 0, 3.08, .42));
     gl(box(2.9, .05, .08, 0xfff0b8, 0, 2.26, .1, 0, 0, 0, 0)); f(box(3, .07, .14, 0x4b4470, 0, 2.32, .1));
     // 側招
     F(place(box(.09, .6, .6, 0x2a2048, 0, 0, 0), x + Math.sin(face) * .75 + Math.cos(face) * 1.75, 2.2, z + Math.cos(face) * .75 - Math.sin(face) * 1.75, 0, face)); for (const q of [-1, 1]) B.add(signs[k][1], place(plane(.54, .54, 0, 0, 0), x + Math.sin(face) * .75 + Math.cos(face) * 1.75 + Math.cos(face) * q * .05, 2.2, z + Math.cos(face) * .75 - Math.sin(face) * 1.75 - Math.sin(face) * q * .05, 0, face + q * Math.PI / 2));
@@ -73,8 +73,20 @@ export function buildMarket(scene) {
   F(box(.34, 1.1, .3, 0xe8394f, -5.1, .55, -29.6), box(.4, .3, .34, 0xfff4e4, -5.1, 1.2, -29.6)); solid(-5.1, -29.6, .4, .35);
   B.add(textSign('號碼牌', 96, 40, '#ffd23a', '#c01f3c', { bw: 3 }), place(plane(.7, .3, 0, 0, 0), -5.1, 1.55, -29.5));
   // 排隊線與告示
-  const paint = decal(64, 256, (g) => { g.fillStyle = '#ffd23a'; g.fillRect(4, 0, 5, 256); g.fillRect(55, 0, 5, 256); g.font = `900 44px ${FONT}`; g.textAlign = 'center';[...'請排隊'].forEach((c, i) => g.fillText(c, 32, 70 + i * 62)); });
-  for (const [x, z] of [[5.9, -10], [-5.9, -26], [5.9, -42]]) flat(paint, 1.1, 5.4, x, z, .02);
+  [[5.9, -12, 4, '雞排'], [-5.9, -28, 3, '章魚燒'], [5.9, -44, 4, '臭豆腐']].forEach(([x, z, n, name]) => {
+    const s = Math.sign(x), len = n * 1.2 + .4, px = x - s * .78, hh = len * 50 | 0;
+    flat(decal(72, hh, (g) => { g.fillStyle = '#ffd23a'; g.fillRect(0, 0, 5, hh); g.fillRect(67, 0, 5, hh); g.fillRect(0, 0, 72, 7); g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < n; i++) { const y = 35 + i * 60; g.fillStyle = i ? '#ffd23a' : '#ff5a6e'; g.beginPath(); g.arc(36, y, 22, 0, 7); g.fill(); g.fillStyle = '#2a1a48'; g.font = `900 32px ${FONT}`; g.fillText(i + 1, 36, y + 2); } }), 1.44, len, x, z - .7 + len / 2, .024);
+    // 紅龍柱與發亮的圍欄帶
+    for (let i = 0; i <= n; i++) { const q = z + .35 + i * (len - 1) / n; F(cyl(.17, .2, .06, 0x8f7a3a, px, .03, q), cyl(.035, .035, .95, 0xffc53a, px, .5, q), ball(.07, .07, .07, 0xffe36a, px, 1, q)); if (i < n) G(box(.03, .09, (len - 1) / n, 0xff3b5e, px, .86, q + (len - 1) / n / 2)); }
+    // 隊尾告示牌
+    const tz = z + len + .1; F(cyl(.22, .26, .08, 0x4b4470, x, .04, tz), tube([x, 0, tz], [x, 2.1, tz], .04, 0xb9c0da), box(1.9, .8, .1, 0x2a2048, x, 2.5, tz));
+    const b = textSign(name + '排隊', 190, 80, '#ffd23a', '#c01f3c', { sub: '▼ 隊尾在這裡 ▼', bw: 5, k: 1.1 }); B.add(b, plane(1.84, .76, x, 2.5, tz + .06), plane(1.84, .76, x, 2.5, tz - .06, 0, Math.PI)); solid(x, tz, .3, .3);
+  });
+  // 吸菸區
+  flat(decal(128, 128, (g) => { g.fillStyle = '#58e08a'; g.fillRect(0, 0, 128, 128); g.clearRect(7, 7, 114, 114); g.font = `900 34px ${FONT}`; g.textAlign = 'center'; g.fillText('吸菸區', 64, 112); }), 2, 2, -5.6, -15.4, .024);
+  F(tube([-6.4, 0, -16.2], [-6.4, 2.4, -16.2], .04, 0xb9c0da), box(1.1, .5, .08, 0x163a30, -6.4, 2.3, -16.2)); B.add(textSign('吸菸區', 110, 48, '#1c8a5c', '#ffffff', { bw: 3, k: 1 }), plane(1.06, .46, -6.4, 2.3, -16.15));
+  // 夜市裡的禁菸牌
+  for (const [x, z] of [[-4.9, -5.5], [5, -20.5], [-4.9, -38]]) { F(tube([x, 0, z], [x, 2, z], .04, 0xb9c0da), box(1.3, .54, .08, 0x5a1030, x, 2, z)); B.add(textSign('禁止吸菸', 130, 52, '#d2203c', '#ffffff', { bw: 3, k: 1 }), plane(1.26, .5, x, 2, z + .05)); solid(x, z, .25, .25); }
 
   // ---------- 跨街燈串、燈籠、入口牌樓 ----------
   for (let z = 6; z > -60; z -= 6) for (let k = 0; k < 14; k++) { const f = (t) => [-7 + 14 * t, 5.6 - 3 * t * (1 - t), z + Math.sin(z) * .5]; F(tube(f(k / 14), f((k + 1) / 14), .015, 0x2b1a40, 5)); const p = f(k / 14); if (z % 12) G(ball(.085, .1, .085, [0xffe9a0, 0xff7fb2, 0x7de8ff, 0xffb04a][k % 4], p[0], p[1] - .12, p[2], undefined, 7)); else if (k % 2) G(place(loft([[-.24, .1, .1, 0, 0, 0xc01836], [-.12, .25, .25, 0, 0, 0xf03a3c], [.12, .25, .25, 0, 0, 0xff5a44], [.24, .1, .1, 0, 0, 0xc01836]], 0xff4040, undefined, 10), p[0], p[1] - .34, p[2])); }

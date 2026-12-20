@@ -281,6 +281,9 @@ function drawHud(W, H) {
     if (p.state !== 'cry' && p.state !== 'rage') wob = 0; R('#1a1238', x - w / 2 - 1, y - h - 9 + wob, w + 2, h + 2); R('#1a1238', x - w / 2 - 3, y - h - 7 + wob, w + 6, h - 2); R('#ffffff', x - w / 2 - 1, y - h - 7 + wob, w + 2, h - 2); for (let i = 0; i < 7; i++) { R('#1a1238', x - 7 + i, y - 8 + i + wob, 15 - i * 2, 2); R('#ffffff', x - 5 + i, y - 10 + i + wob, 11 - i * 2, 2); } H2.drawImage(t, x - t.width / 2 | 0, y - h - 9 + wob);
     if (p.state === 'cry' && p.st > .35) { const q = p.o.bad ? ['罰單', '#e02440'] : ['誤判', '#5a3fb0']; R('#1a1238', x + w / 2 - 12, y - h - 24, 42, 22); R('#fff6dc', x + w / 2 - 10, y - h - 22, 38, 18); T(q[0], x + w / 2 + 9, y - h - 13, 15, q[1], .5, ''); }
   }
+  if (live()) for (const p of people) if (p.cutting && p.dist < 22 || p.shove > 0 && p.alive && p.dist < 14) { // 插隊的人頭上跳警示,後面排隊的人冒怒氣
+    V1.copy(p.pos).setY(p.pos.y + p.headY + .12).project(cam); if (V1.z > 1 || Math.abs(V1.x) > 1) continue; const x = (V1.x * .5 + .5) * W | 0, y = (-V1.y * .5 + .5) * H - (p.said ? 52 : 14) - Math.abs(Math.sin(time * 7)) * 4 | 0;
+    if (p.cutting) { R('#ffffff', x - 27, y - 13, 54, 26); R('#e3203c', x - 25, y - 11, 50, 22); T('插隊!', x + 2, y, 16, '#ffe36a', .5); } else if (!p.said) T('!!', x, y, 18, '#ff5a5a', .5); }
   if (!started) return title(W, H);
   if (dlg) return speech(W, H); if (phase === 'fail') return failed(W, H); if (phase === 'result') return result(W, H);
   if (hurtT > 0) { const g = H2.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .6); g.addColorStop(0, '#ff204000'); g.addColorStop(1, `rgba(255,32,64,${hurtT * .6})`); H2.fillStyle = g; H2.fillRect(0, 0, W, H); }

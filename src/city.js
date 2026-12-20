@@ -98,8 +98,8 @@ export function textSign(txt, w, h, bg, fg, opt = {}) {
       const st = (h - 12) / ch.length, fs = Math.min(w * .82, st * .98);
       ch.forEach((c, i) => put(c, w / 2, 6 + st * (i + .53), fs));
     } else {
-      put(txt, w / 2, h * (opt.sub ? .42 : .54), Math.min(h * (opt.sub ? .6 : .74), w * .9 / ch.length));
-      if (opt.sub) { g.font = `900 ${h * .2 | 0}px ${FONT}`; g.fillStyle = opt.subc || fg; g.fillText(opt.sub, w / 2, h * .85); }
+      put(txt, w / 2, h * (opt.ss ? .37 : opt.sub ? .42 : .54), Math.min(h * (opt.sub ? .6 : .74), w * .9 / ch.length));
+      if (opt.sub) { g.font = `900 ${h * (opt.ss || .2) | 0}px ${FONT}`; g.fillStyle = opt.subc || fg; g.fillText(opt.sub, w / 2, h * (opt.ss ? .79 : .85)); }
     }
   });
   return glowTex(t, opt.k ?? .9);

@@ -18,12 +18,22 @@ import tea from './img/tea.png';
 import grandpa from './img/grandpa.png';
 import phone from './img/phone.png';
 import volunteer from './img/volunteer.png';
+import quiet from './img/quiet.png';
+import insure from './img/insure.png';
+import dancer from './img/dancer.png';
+import gamer from './img/gamer.png';
+import video from './img/video.png';
+import uncle from './img/uncle.png';
+import punk from './img/punk.png';
+import office from './img/office.png';
+import vape from './img/vape.png';
+import worker from './img/worker.png';
 import { buildMarket } from './market.js';
 import { Boss2 } from './boss.js';
 
-// 三條隊伍:[x, 隊頭 z]。隊伍往 +z 排
-const Q1 = [5.9, -12], Q2 = [-5.9, -28], Q3 = [5.9, -44], cutter = ([x, z], s) => [[x - s * 3.6, z - 4.5, 3.5, 'plan'], [x - s * 1.7, z - 1.6, 1.4], [x - s * .25, z - .95, 8, 'cut'], [x - s * 3.2, z - 2.4, 1], [x - s * 3.8, z + 3, 1.5]];
-const line = ([x, z], i) => ({ x: x + (i % 2 ? .12 : -.08), z: z + i * 1.15 });
+// 三條隊伍:[x, 隊頭 z]。隊伍往 +z 排,每 1.2 公尺站一個人
+const Q1 = [5.9, -12], Q2 = [-5.9, -28], Q3 = [5.9, -44], cutter = ([x, z], s) => [[x - s * 3.6, z - 4.5, 3.5, 'plan'], [x - s * 1.5, z - 1.5, .8], [x - s * .2, z - .75, 8, 'cut'], [x - s * 3.2, z - 2.4, 1], [x - s * 3.8, z + 3, 1.5]];
+const line = ([x, z], i) => ({ x: x + (i % 2 ? .12 : -.08), z: z + i * 1.2 });
 const wait = '他乖乖在排隊', nag = ['欸!後面排隊啦!', '有沒有看到我們在排?!', '插什麼隊啊!'];
 const CAST = [
   { img: sales, x: 0, z: 0, path: cutter(Q1, 1), q: 1, bad: 1, sneak: 1, type: 'cut', why: '假裝講電話,直接鑽到最前面', pts: 200, fight: .55, speed: 3.6, eyeY: 122, lines: {
@@ -44,7 +54,7 @@ const CAST = [
   { img: chief, x: -2.8, z: -48.5, litter: [26, 144], junk: 'can', bad: 1, type: 'trash', spots: [[2.8, -8], [-3, -22]], why: '鐵罐亂丟,會害人滑倒', pts: 150, fight: .6, speed: 2.9, eyeY: 124, lines: {
     idle: ['嗝…我沒醉,沙士而已', '今天升官…沒升到…', '再喝一罐舒跑!'], drop: ['看我投籃!…沒進', '鏘!好聽!'], cry: ['我醒了!我醒了!', '領帶是結婚紀念日的…', '老婆我對不起你!'],
     rage: ['麥克風給我!我要發言!', '當主管的都沒在怕!', '我要開會檢討你!'], beat: ['罐子…可以回收…我知道了…', '明天…還要上班…'], win: ['續攤!續攤!', '嗝…算你…過關…'] } },
-  { img: intern, x: 0, z: 0, path: [[-2.6, -34, 2, 'idle'], [-4.6, -29.4, 2.6, 'ticket'], [-4.4, -22.6, 7, 'queue'], [-2.4, -26, 1]], why: '他只是去前面抽號碼牌', pts: -200, fight: .3, speed: 3.3, eyeY: 126, lines: {
+  { img: intern, x: 0, z: 0, path: [[-2.6, -34, 2, 'idle'], [-4.6, -29, 2.6, 'ticket'], [-4.2, -23.2, 0], [-5.8, -23.1, 7, 'queue'], [-3.6, -23.4, 0]], why: '他只是去前面抽號碼牌', pts: -200, fight: .3, speed: 3.3, eyeY: 126, lines: {
     idle: ['同事要五份,我要寫下來', '前輩說要先抽號碼牌'], ticket: ['抽到了!八十七號!', '我只是抽號碼牌,馬上回去排'], queue: ['八十七號…現在叫到三十二…', '好,回來排隊'],
     cry: ['號碼牌糊掉了啦!', '我真的有要去排啊!', '我才實習第三天…'], rage: ['背包裡有三台筆電喔!', '我也是有底線的!', '八十七號!記住這個號碼!'], beat: ['我回去寫檢討報告…', '同事的章魚燒…沒了…'], win: ['叫到我了!掰掰!', '對、對不起我太大聲了!'] } },
   { img: squid, x: 6.1, z: -24.5, why: '她是認真做生意的攤販', pts: -200, fight: .6, speed: 3.2, eyeY: 124, lines: {
@@ -64,10 +74,32 @@ const CAST = [
     idle: ['臭豆腐要配熱茶', '慢慢排,不急'], nag: ['年輕人,要排隊。', '插隊折壽喔。'], cry: ['我的茶…又涼了…', '八十歲了還要被噴兩次…'], rage: ['太極拳第二式!', '不敬老!'], beat: ['唉…世風日下…'], win: ['罷了,繼續排。'] } },
   { img: phone, ...line(Q3, 1), q: 3, h: 1.7, why: '他邊排隊邊玩手機而已', pts: -150, fight: .4, speed: 3.8, eyeY: 121, lines: {
     idle: ['排隊剛好解每日任務', '抽到了!啊,是鐵的'], nag: ['欸欸欸,排隊!', '插隊掉線喔!'], cry: ['手機才剛修好啊!', '差一抽就保底了!'], rage: ['現實 PVP 第二回合!', '賠我三萬二加修理費!'], beat: ['GG…我回城…'], win: ['體力滿了,先解任務。'] } },
+  // ---- 加長隊伍 ----
+  { img: quiet, ...line(Q1, 2), q: 1, why: wait, pts: -150, fight: .25, speed: 3, eyeY: 124, lines: {
+    idle: ['老婆,前面剩兩個…小聲點', '我連排隊都不敢咳嗽'], nag: ['不、不好意思…後面…', '那個…我們在排隊…'], cry: ['我連插隊都不敢…', '我已經很小聲了…'], rage: ['我、我也是會生氣的!', '忍你很久了喔!'], beat: ['對不起,我不該生氣…'], win: ['我…我贏了嗎?'] } },
+  { img: insure, ...line(Q1, 3), q: 1, h: 1.66, why: '她只是嗓門大,有乖乖排隊', pts: -150, fight: .6, speed: 3.4, eyeY: 124, lines: {
+    idle: ['排隊險了解一下?', '排最後面也要有尊嚴!'], nag: ['前面那個!我有錄影喔!', '插隊不理賠啦!'], cry: ['意外險!我要申請意外險!', '我的妝要五千塊!'], rage: ['這叫不可抗力!', '我打人也有保險!'], beat: ['理賠…要等三個月…'], win: ['下次先簽約再噴!'] } },
+  { img: dancer, ...line(Q2, 2), q: 2, h: 1.68, why: wait, pts: -150, fight: .35, speed: 4, eyeY: 124, lines: {
+    idle: ['排隊也可以練舞步', '前進一步~再一步~'], nag: ['嘿!排隊有排隊的節奏!', '你踩到我的拍子了!'], cry: ['耳機進水了!', '我的節奏斷了啦!'], rage: ['街舞格鬥!', '大風車踢!'], beat: ['安靜…謝幕…'], win: ['完美落幕!'] } },
+  { img: video, ...line(Q3, 2), q: 3, why: '他排隊看影片,而且是靜音', pts: -200, fight: .4, speed: 2.8, eyeY: 124, lines: {
+    idle: ['我有開靜音喔', '臭豆腐教學,學起來'], nag: ['少年欸!隊尾在後面!', '我拍下來傳群組喔!'], cry: ['我的早安圖都沒了!', '老花眼鏡起霧了!'], rage: ['我傳長輩圖罵你!', '把你貼到里民群組!'], beat: ['群組…已退出…'], win: ['認同請分享!'] } },
+  { img: gamer, ...line(Q3, 3), q: 3, why: wait, pts: -150, fight: .6, speed: 4, eyeY: 126, lines: {
+    idle: ['排隊中,勿密', '前面三個,比配對還久'], nag: ['檢舉!這個人開外掛!', '插隊仔!回報!'], cry: ['我掛機被扣分了啦!', '誰亂放大絕!'], rage: ['開大!', '你被我鎖定了!'], beat: ['打不贏…投降…'], win: ['MVP 就是我!'] } },
+  // ---- 抽菸的人 ----
+  { img: uncle, x: -4.3, z: -9.6, tip: [95, 86], puff: 1, bad: 1, type: 'smoke', spots: [[3.4, -36], [-3.4, -52]], why: '站在禁菸牌旁邊,煙都飄到攤位上', pts: 150, fight: .7, throws: 'slipper', speed: 3.2, eyeY: 116, lines: {
+    idle: ['夜市的煙那麼多,不差我這根', '這是烤肉的煙啦,跟我無關', '飯前一根菸,快樂似神仙'], cry: ['我的菸掉進蚵仔煎了!', '上次在老街你也噴我!', '我戒!這次真的戒!'], rage: ['又是你!拖鞋準備好了!', '逛個夜市也不得安寧!'], beat: ['兩條街都輸你…', '我以後只吃烤香腸…'], win: ['哼!去別攤抽!', '拖鞋無敵!'] } },
+  { img: punk, x: 4, z: -22, tip: [190, 90], bad: 1, type: 'smoke', spots: [[-3.4, -32], [3.6, -51]], touchy: 1, why: '在人擠人的夜市裡抽菸', pts: 150, fight: .8, speed: 4, eyeY: 127, lines: {
+    idle: ['煙霧效果,懂嗎', '這樣拍照比較有氣氛'], stare: ['看什麼,沒看過帥哥喔?', '再看收費喔'], cry: ['我剛補染的頭髮!', '不要在烤魷魚阿姨面前噴我!'], rage: ['滑板第二代!更硬!', '今天沒帶媽媽,誰怕誰!'], beat: ['好啦我熄掉…', '烤魷魚阿姨…不要笑…'], win: ['記住,我叫阿凱!', '帥哥退場。'] } },
+  { img: office, x: 2.9, z: -30, walk: [-40, -16], tip: [129, 104], puff: 1, bad: 1, type: 'smoke', why: '邊走邊抽,煙燻整排攤位', pts: 200, fight: .4, speed: 3.6, eyeY: 131, lines: {
+    idle: ['加班到九點,抽一根不過分', '雞排配菸,人生低谷'], cry: ['我襯衫才剛送洗!', '我請特休出來逛街的!'], rage: ['公事包加重版!', '今天 KPI 就是你!'], beat: ['我回公司加班好了…'], win: ['舒壓完畢。', '打卡下班!'] } },
+  { img: vape, x: -3.6, z: -45, h: 1.66, tip: [98, 120], puff: 1, fat: 1.7, bad: 1, type: 'smoke', spots: [[3.4, -5], [-3.4, -20]], why: '電子煙也是違法的,草莓味也一樣', pts: 250, fight: .55, speed: 3.9, eyeY: 108, lines: {
+    idle: ['這是草莓味,跟糖葫蘆一樣啦', '人家以為我在蒸包子'], cry: ['主機進水了!', '我的草莓口味!'], rage: ['大霧來襲!', '我只是在蒸包子!'], beat: ['我改吃真的草莓…'], win: ['掰掰~草莓味的風~'] } },
+  { img: worker, x: -5.6, z: -15.4, tip: [214, 96], puff: 1, why: '他乖乖站在吸菸區', pts: -150, fight: .5, speed: 3.3, eyeY: 130, lines: {
+    idle: ['夜市也有吸菸區,讚啦', '抽完再去吃章魚發燒'], cry: ['又是你!我又站在框框裡!', '綠色的線!看一下綠色的線!'], rage: ['同一個錯誤犯兩次!', '我這次有帶水平尺!'], beat: ['守法的人…又被噴…'], win: ['看清楚綠框再噴!'] } },
 ];
 
 export default {
-  no: 2, name: '正義夜市', goal: '制裁:插隊、亂丟垃圾', careful: '抽號碼牌、乖乖排隊的不算', quota: 5, sniff: '那邊有人沒規矩', done: '正義夜市 隊伍排得整整齊齊',
+  no: 2, name: '正義夜市', goal: '制裁:插隊、亂丟垃圾、抽菸', careful: '乖乖排隊、抽號碼牌、在吸菸區的不算', quota: 5, sniff: '那邊有人沒規矩', done: '正義夜市 隊伍排得整整齊齊',
   build: buildMarket, cast: CAST, Boss: Boss2, bossName: '插隊大媽', gateName: '舞台廣場', gateSub: '大媽就在裡面', gateWait: '垃圾山擋路!', gateGo: '垃圾車來收了!去後面的舞台廣場',
   spawn: [0, 10.5], gate: -56, enter: -63.5, bossAt: [0, -65], arena: -62, back: -62.6,
   env: { fog: [0x2c1a62, 24, 105], hemi: [0xb79cf4, 0x7a3f9a, 1.75], sun: [0x8fa4ff, 1.15], at: [-12, 30, 12], sky: [.3, .26, .55], gun: '#d6c4f4' },
@@ -87,6 +119,7 @@ export default {
   ],
   cards: {
     cut: { t: '違規:插隊', ok: '從旁邊直接鑽到最前面', no: '抽號碼牌後回去排的' },
+    smoke: { t: '違規:抽菸', ok: '在攤位間吞雲吐霧', no: '綠框吸菸區、攤位的熱氣' },
     trash: { t: '違規:亂丟垃圾', ok: '杯子、鐵罐往地上丟', no: '拿夾子撿垃圾的志工' },
   },
   tips: ['大媽衝過來時往旁邊閃,她會自己撞上柱子', '大媽衝刺時用水柱沖,她會打滑跌倒', '丟過來的高麗菜可以用水打下來'],

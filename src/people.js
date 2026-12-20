@@ -30,12 +30,13 @@ export class Person {
   reset() {
     const o = this.o, [x, z] = this.spot(); this.root.position.set(x, 0, z); this.root.visible = true; this.drop = 2 + Math.random() * 3; this.state = o.walk ? 'walk' : 'idle';
     this.soak = 0; this.st = 0; this.dirZ = o.walk ? (o.walk[1] > o.z ? 1 : -1) : 0; this.said = ''; this.sayT = 0; this.angry = false; this.stare = 0; this.slow = 0; this.cd = 0; this.stuck = 0; this.judged = false;
-    if (o.path) { this.pi = 0; this.wait = o.path[0][2] * (.3 + Math.random()); this.state = 'idle'; } this.nz = Math.random() * 3;
+    if (o.path) { this.pi = 0; this.wait = o.path[0][2] * (.3 + Math.random()); this.state = 'idle'; } this.shove = 0; this.nz = Math.random() * 3;
   }
   spot() { if (this.o.path) return this.o.path[0]; const a = this.o.spots; return a && this.si ? a[(this.si - 1) % a.length] : [this.o.x, this.o.z]; }
   get pos() { return this.root.position; }
   get alive() { return this.state === 'idle' || this.state === 'walk' || this.state === 'rage'; }
   get need() { return this.state === 'rage' ? 18 : 9; }
+  get cutting() { const p = this.o.path; return !!(p && this.o.bad && (this.state === 'idle' || this.state === 'walk') && (p[this.pi][3] === 'cut' || p[this.pi][5])); }
   get headY() { return this.state === 'cry' ? this.H * .68 : this.H; }
   // 同一個人不會連續講同一句
   say(kind, t = 3) { const a = this.o.lines[kind]; if (!a) return; let i = Math.random() * a.length | 0; if (a.length > 1 && i === this.last[kind]) i = (i + 1) % a.length; this.last[kind] = i; this.said = a[i]; this.sayT = t; }
@@ -55,12 +56,12 @@ export class Person {
 
     if (this.state === 'walk' && o.path) { // 照路線走:插隊、抽號碼牌
       const q = o.path[this.pi], dx = q[0] - pos.x, dz = q[1] - pos.z, d = Math.hypot(dx, dz), sp = (q[4] || 1.5) * dt;
-      if (d < sp + .02) { pos.x = q[0]; pos.z = q[1]; this.state = 'idle'; this.wait = q[2]; if (q[3] && dist < 17) { this.say(q[3], 2.8); if (q[3] === 'cut' && o.crowd) o.crowd.forEach((c, i) => { if (c.state === 'idle' && Math.random() < .75) c.nag = .7 + i * .8; }); } }
+      if (d < sp + .02) { pos.x = q[0]; pos.z = q[1]; this.state = 'idle'; this.wait = q[2]; if (q[3] === 'cut' && o.crowd) o.crowd.forEach((c, i) => { c.shove = q[2] + .8; c.said = ''; }); if (q[3] && dist < 17) { this.say(q[3], 2.8); if (q[3] === 'cut' && o.crowd) { const k = Math.random() * o.crowd.length | 0; [0, 1].forEach(i => { const c = o.crowd[(k + i * 2) % o.crowd.length]; if (c.state === 'idle') c.nag = 1 + i * 2; }); } } }
       else { pos.x += dx / d * sp; pos.z += dz / d * sp; stride(o.sneak ? 3 : 2.3, dz / d, .022, dx / d); }
     } else if (this.state === 'walk') {
       pos.z += this.dirZ * 1.15 * dt; const [a, b] = o.walk; if (pos.z > Math.max(a, b)) this.dirZ = -1; if (pos.z < Math.min(a, b)) this.dirZ = 1; stride(2.1, this.dirZ);
     }
-    if (this.state === 'idle') { if (o.path && (this.wait -= dt) < 0) { this.pi = (this.pi + 1) % o.path.length; this.state = 'walk'; } if (this.nag && (this.nag -= dt) <= 0) { this.nag = 0; this.say('nag', 2.2); } this.cell(IDLE); me.scale.y = 1 + Math.sin(t * 1.7) * .006; }
+    if (this.state === 'idle') { if (o.q && !o.path) { this.shove -= dt; const d = (this.shove > 0 ? .65 : 0) + o.z - pos.z; if (Math.abs(d) > .01) pos.z += d * Math.min(1, dt * 4); if (this.shove > 0) me.rotation.z = Math.sin(t * 22) * .025; } if (o.path && (this.wait -= dt) < 0) { this.pi = (this.pi + 1) % o.path.length; this.state = 'walk'; } if (this.nag && (this.nag -= dt) <= 0) { this.nag = 0; this.say('nag', 2.2); } this.cell(IDLE); me.scale.y = 1 + Math.sin(t * 1.7) * .006; }
     if (this.state === 'idle' || this.state === 'walk') {
       const back = this.f === BACK || this.f === BACK + 5, tip = o.tip;
       if (tip && !back && Math.random() < dt * 8) fx.smoke(at(tip[0], tip[1]), o.faint ? .4 : .75, new THREE.Vector3(rx * (tip[0] < 144 ? -.15 : .15), .45, 0));
@@ -70,7 +71,7 @@ export class Person {
         this.nz -= dt; const c = (t + this.H * 9) % 7; if (!back && c < 5.4 && this.nz < 0) { this.nz = .5; if (dist < 30) fx.wave(at(o.noise[0], o.noise[1]), o.noise[3] || .62); if (dist < 13) fx.blare(o.noise[2], 1 - dist / 13, this); }
       }
       if (o.dance) { me.position.y = Math.abs(Math.sin(t * 5)) * .07; me.rotation.z = Math.sin(t * 5) * .06; }
-      if ((this.talk -= dt) < 0) { this.talk = 8 + Math.random() * 9; if (dist < 9) this.say('idle', 3); }
+      if (!(this.shove > 0) && (this.talk -= dt) < 0) { this.talk = 8 + Math.random() * 9; if (dist < 9) this.say('idle', 3); }
       if (o.touchy) { // 一直盯著他看,他會自己發火
         this.stare = dist < 2.8 ? this.stare + dt : 0; if (this.stare > 1.6 && this.stare - dt <= 1.6) this.say('stare', 2); if (this.stare > 4.2) this.rage();
       }
