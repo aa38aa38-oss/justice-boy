@@ -3,8 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --outfile=game.js",
-    "dev": "esbuild src/main.js --bundle --format=iife --outfile=game.js --servedir=. --serve=5188"
+    "build": "esbuild src/main.js --bundle --loader:.png=dataurl --minify --format=iife --outfile=game.js",
+    "dev": "esbuild src/main.js --bundle --loader:.png=dataurl --format=iife --outfile=game.js --servedir=. --serve=5188"
   },
   "dependencies": {
     "esbuild": "^0.28.2",

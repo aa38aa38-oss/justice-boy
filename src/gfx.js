@@ -83,7 +83,7 @@ export class PixelRenderer {
         col=mix(col,vec3(1.),flash);
         col=pow(clamp(col,0.,1.),vec3(1./2.2));
         float l=dot(col,vec3(.3,.59,.11)); col=mix(vec3(l),col,1.13); col=mix(col,col*col*(3.-2.*col),.28);
-        col=floor(clamp(col+bayer(p)*.034,0.,1.)*26.+.5)/26.;
+        col=floor(clamp(col+bayer(p)*.022,0.,1.)*36.+.5)/36.;
         gl_FragColor=vec4(col,1.); }`);
   }
   resize(w, h) {
