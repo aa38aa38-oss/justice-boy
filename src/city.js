@@ -210,7 +210,7 @@ export function buildCity(scene) {
   const facades = WALLS.flatMap((p, i) => [facade(p, i % 3), facade(p, i % 3)]);
   const shops = [
     ['noodle', '跪地牛肉麵', '#b5172e', '#ffe36a', '哭著也要吃完'], ['tea', '龜速手搖飲', '#118a74', '#fff3b8', '水量加大免費'],
-    ['store', '正義便利店', '#f2fbf4', '#16955a', '二十四小時不打烊'], ['barber', '阿龜理髮廳', '#253a9c', '#ffd9ea', ''],
+    ['store', '正義便利店', '#f2fbf4', '#16955a', '二十四小時不打烊'], ['barber', '阿正理髮廳', '#253a9c', '#ffd9ea', ''],
     ['shutter', '吉屋出租', '#ded2b8', '#c32645', ''], ['hardware', '不二心五金行', '#ffc21f', '#c01f3c', '水管 接頭 批發'],
     ['temple', '福氣香舖', '#8e1330', '#ffcf4f', '金紙 香 蠟燭'], ['tea', '好喝到哭', '#ff5a8c', '#fff6cf', '芋圓仙草豆花'],
     ['noodle', '阿嬤滷肉飯', '#e8641b', '#fff5cc', '祖傳五十年'],

@@ -4,9 +4,12 @@ import { tag, loft, tube, merge } from './geo.js';
 import { buildCity } from './city.js';
 import { Person, CAST } from './people.js';
 import { makeWeapon } from './hero.js';
+import facesURL from './img/hero_faces.png';
+import heroURL from './img/hero_title.png';
 
 const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
 const $ = (id) => document.getElementById(id), clamp = THREE.MathUtils.clamp;
+const pic = (u) => Object.assign(new Image(), { src: u }), faces = pic(facesURL), heroPic = pic(heroURL), MOODS = ['grin', 'smug', 'judge', 'oops', 'hurt', 'cry'];
 const px = new PixelRenderer($('view')), hud = $('hud'), H2 = hud.getContext('2d');
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xd0589f, 26, 120);
 const cam = new THREE.PerspectiveCamera(62, 1, .05, 400); cam.rotation.order = 'YXZ';
@@ -48,7 +51,7 @@ const fx = {
   burst(p, n, pow, dir) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.random(); drops.add({ x: p.clone(), v: new THREE.Vector3(Math.cos(a) * pow * r + dir.x * pow * .35, pow * (.15 + Math.random() * .8), Math.sin(a) * pow * r + dir.z * pow * .35), life: .5 + Math.random() * .5, s: .035 + Math.random() * .075, g: 13, c: pick(WC), floor: true, len: 1.4 }); } },
   land(p) { this.burst(V2.copy(p).setY(.1), 22, 2.6, { x: 0, z: 0 }); puddle(p.x, p.z, 1.1); shake = Math.max(shake, .35); },
   blocked: (x, z, r) => blocked(x, z, r),
-  hurt(n, p) { justice = Math.max(0, justice - n); hurtT = 1; shake = .8; snd('hurt'); say(`被反擊了!正義值 -${n}`, '#ff8a6a'); },
+  hurt(n, p) { justice = Math.max(0, justice - n); hurtT = 1; shake = .8; snd('hurt'); setMood(justice ? 'hurt' : 'cry', 1.8); say(`被反擊了!正義值 -${n}`, '#ff8a6a'); },
   toss(from, kind, p) { const q = tossed.find(o => !o.visible) || tossed[0]; for (const c of q.children) c.visible = c.name === kind; q.position.copy(from); const T = .75, to = V2.copy(cam.position).addScaledVector(vel, .35).setY(1.3); q.userData.v = new THREE.Vector3((to.x - from.x) / T, (to.y - from.y) / T + 4 * T, (to.z - from.z) / T); q.userData.p = p; q.userData.kind = kind; q.visible = true; snd('swap', .7); },
 };
 // 路人丟過來的東西:藍白拖、珍奶。閃得掉,也能用水打掉
@@ -189,6 +192,9 @@ function drawHud(W, H) {
   // 右上:分數
   const w = 150, x = W - w - 8; panel(x, 8, w, 76); T('正義分數', x + w / 2, 21, 13, '#ffd04a', .5); const n = Math.round(Math.abs(shown)), s = String(Math.min(9999, n)).padStart(4, '0'); R(shown < -.5 ? '#ff5a6a' : '#262058', x + 14, 45, 12, 4); [...s].forEach((d, i) => digit(+d, x + 36 + i * 25, 32, shown < -.5 ? '#ff8a94' : '#e2fbff', 18, 29)); bar(x + 12, 67, 16, justice / 100, justice > 30 ? '#f0a020' : '#e83048', justice > 30 ? '#ffdc60' : '#ff8a8a');
   // 左下:頭像、水量、模式
+  { const z = 108, y = H - 42 - z, j = mood === 'hurt' && hurtT > .3 ? rnd(2) : 0; panel(8, y, z, z); H2.save(); H2.beginPath(); H2.rect(13, y + 5, z - 10, z - 10); H2.clip();
+    R(mood === 'smug' ? '#b8702a' : mood === 'hurt' ? '#8a2440' : mood === 'grin' || mood === 'judge' ? '#2f4fa8' : '#3a2a70', 13, y + 5, z - 10, z - 10);
+    if (faces.complete) { H2.imageSmoothingEnabled = true; H2.imageSmoothingQuality = 'high'; H2.drawImage(faces, MOODS.indexOf(mood) * 240, 0, 240, 240, 13 + j, y + 5, z - 10, z - 10); H2.imageSmoothingEnabled = false; } H2.restore(); }
   panel(8, H - 38, 132, 30); T(mode === 'heavy' ? '重砲' : '強力水柱', 18, H - 22, 15, '#ffffff'); T('Q 切換', 132, H - 22, 12, '#ffd04a', 1);
   if (S.guide) { const gx = H * .24 | 0, gy = H * .15 | 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { R('#ffffff66', cx + a * gx - (a > 0 ? 9 : 0), cy + b * gy, 10, 1); R('#ffffff66', cx + a * gx, cy + b * gy - (b > 0 ? 9 : 0), 1, 10); } }
   pops.forEach((p, i) => T(p.t, cx, H * .17 + i * 22 - (p.life > 2 ? (p.life - 2) * 40 : 0), i % 2 ? 16 : 20, p.c, .5));
@@ -196,7 +202,8 @@ function drawHud(W, H) {
 function title(W, H) {
   const cx = W / 2 | 0; R('#120c3059', 0, 0, W, H);
   H2.save(); for (let i = 0; i < 18; i++) { H2.fillStyle = i % 2 ? '#ff5f9a40' : '#ffd04a38'; H2.beginPath(); H2.moveTo(cx, H * .47); const a = i / 18 * 6.283 + time * .12; H2.lineTo(cx + Math.cos(a) * 900, H * .47 + Math.sin(a) * 900); H2.lineTo(cx + Math.cos(a + .35) * 900, H * .47 + Math.sin(a + .35) * 900); H2.fill(); } H2.restore();
-  [[0, -175, 5], [5, 165, 5], [1, -62, 5], [2, 60, 5]].forEach(([i, dx, c], k) => { const p = people[i].img, z = 196, y = H * .74 - z + Math.abs(Math.sin(time * 4 + k)) * -5; if (p.complete) H2.drawImage(p, c % 4 * 288, (c >> 2) * 288, 288, 288, cx + dx - z / 2 | 0, y | 0, z, z); });
+  [[0, -255, 5], [5, 235, 5], [1, -160, 5], [2, 145, 5]].forEach(([i, dx, c], k) => { const p = people[i].img, z = 176, y = H * .78 - z + Math.abs(Math.sin(time * 4 + k)) * -5; if (p.complete) H2.drawImage(p, c % 4 * 288, (c >> 2) * 288, 288, 288, cx + dx - z / 2 | 0, y | 0, z, z); });
+  if (heroPic.complete) { const h = Math.min(310, H - 84), w = h * 433 / 560; H2.drawImage(heroPic, cx - w * .42, H - 16 - h + Math.sin(time * 2) * 1.5, w, h); }
   const t = txt('正 義 俠', 62, '#ffdc4a', '#c01f48'); H2.drawImage(txt('正 義 俠', 62, '#1a1238', '#1a1238'), cx - t.width / 2 + 4 | 0, 21); H2.drawImage(t, cx - t.width / 2 | 0, 16);
   panel(cx - 165, H - 82, 330, 70); if (Math.sin(time * 5) > -.4) T('點一下開始制裁', cx, H - 63, 20, '#ffffff', .5); T('WASD 移動  左鍵射擊  右鍵觀察', cx, H - 42, 13, '#8fe6ff', .5); T('Q/滾輪 切換水砲  Esc 設定', cx, H - 25, 13, '#ffd04a', .5);
 }
