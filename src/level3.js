@@ -19,7 +19,8 @@ import { buildPark } from './park.js';
 import s5 from './img/story_13.jpg';
 import s6 from './img/story_14.jpg';
 import s7 from './img/story_15.jpg';
-import s8 from './img/story_16.jpg';
+import s9 from './img/story_17.jpg';
+import s10 from './img/story_18.jpg';
 import { Boss3, Boss4 } from './boss.js';
 
 const CAST = [
@@ -89,7 +90,7 @@ export default {
     ],
     tips: ['先讓廣場上違規的人都反省,才打得到里長', '反省過的人不會再回來,再戰會越來越輕鬆', '里長身上金光閃閃時,用水柱沖掉金身再轟他', '大聲公的聲波貼著地面,按空白鍵跳過去', '競選看板一面兩發重砲就爛,全打爛他就沒得躲'],
   },
-  ending: [[s6, '從此以後,里長每天早上六點掃公園。\n阿嬤負責監工,一片落葉都不放過。'], [s7, '手機戴上耳機,隊伍排得筆直。\n我終於睡了一個完整的午覺。'], [s8, '……直到隔壁里打電話來。\n正義俠,下班時間不固定。']],
+  ending: [[s6, '從此以後,里長每天早上六點掃公園。\n阿嬤負責監工,一片落葉都不放過。'], [s7, '手機戴上耳機,隊伍排得筆直。\n我終於睡了一個完整的午覺。'], [s9, '阿嬤抱著整條街的連署書找上門:\n「里長位子空著,你來選啦!」'], [s10, '正義哥推了推墨鏡:\n「……戰士,沒有選擇戰場的權利。」']],
   cards: {
     phone: { t: '違規:手機開擴音', ok: '手機冒出一圈圈聲波', no: '戴耳機、靜音、摀嘴小聲講' },
     sing: { t: '違規:公共場所喧嘩', ok: '大聲唱歌、放重低音', no: '戴耳機跳舞的人' },

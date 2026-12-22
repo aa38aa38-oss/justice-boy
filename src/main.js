@@ -157,7 +157,7 @@ function talk(lines, done) { dlg = { lines, i: 0, t: 0, done }; fire = aiming = 
 function next() { // 點擊或空白鍵
   if (phase === 'story') { const s = reel.a[reel.i][1]; if (phT * 22 < s.length) { phT = 99; return; } phT = 0; if (reel.i + 1 >= reel.a.length) reel.done(); else reel.i++; snd('swap', .5); return; }
   if (dlg) { const s = dlg.lines[dlg.i].t; if (dlg.t * 26 < s.length) { dlg.t = 99; return; } dlg.t = 0; snd('swap', .5); if (++dlg.i >= dlg.lines.length) endTalk(); return; }
-  if (phT < 1.4) return; if (phase === 'fail') retry(); else if (phase === 'result') { const n = LEVELS[L.no]; if (n) travel(n); else home(); }
+  if (phT < 1.4) return; if (phase === 'fail') retry(); else if (phase === 'result') { const n = LEVELS[L.no]; if (n) travel(n); else vote(); }
 }
 const play = (a, done) => { reel = { a, i: 0, done }; to('story'); };
 const travel = (l) => { going = { l, n: 0 }; to('load'); }, home = () => { to('title'); started = false; if (document.pointerLockElement) document.exitPointerLock(); };
@@ -216,7 +216,7 @@ const pad = makeTouch(hud, {
   look(dx, dy) { turn(dx * VW / HW, dy * VW / HW, .0058); },
   tap(p) {
     audio(); if (paused) return; if (!started) return menuTap(p);
-    if (phase === 'result') { const n = LEVELS[L.no], i = ends(HW, HH).findIndex(q => inBox(p, q)); if (phT < 1.4 || i < 0) return; if (i === 1) begin(true); else if (i === 0 && n) travel(n); else home(); return; }
+    if (phase === 'result') { const n = LEVELS[L.no], i = ends(HW, HH).findIndex(q => inBox(p, q)); if (phT < 1.4 || i < 0) return; if (i === 1) begin(true); else if (i === 0) n ? travel(n) : vote(); else home(); return; }
     if ((phase === 'story' || dlg) && inBox(p, skipBox(16))) return skip(); next();
   },
 });
@@ -397,9 +397,11 @@ function result(W, H) {
   const cx = W / 2 | 0, x = cx - 235, y = H / 2 - 138 | 0, w = won; R('#120c30b0', 0, 0, W, H); panel(x, y, 470, 276); T(L.final ? '大結局 全部破關!' : `第 ${L.no} 關 完成!`, x + 20, y + 26, 24, '#ffd04a'); T(L.done, x + 20, y + 52, 14, '#c9c0f0');
   [['命中率', `${w.acc * 100 | 0}%`], ['誤判', `${w.bad} 人`], ['被打', `${w.hurt} 次`], ['時間', clock(w.time)], ['總分', `${w.score}`]].forEach(([a, b], i) => { if (phT > .3 + i * .25) { T(a, x + 24, y + 84 + i * 27, 17, '#ffffff'); T(b, x + 210, y + 84 + i * 27, 19, '#8fe6ff', 1); R('#30386e', x + 24, y + 97 + i * 27, 186, 1); } });
   if (phT > 1.7) { const k = 1 + Math.max(0, 2 - phT) * 4, c = { S: '#ffdc4a', A: '#8dff9a', B: '#8fe6ff', C: '#d0c8f0' }[w.g], t = txt(w.g, 96, c, '#c01f48'); H2.drawImage(t, x + 282 - t.width * k / 2, y + 108 - t.height * k / 2, t.width * k, t.height * k); T('評等', x + 282, y + 38, 14, '#ffd04a', .5); } face(w.g === 'C' ? 'oops' : 'smug', x + 318, y + 122, 148);
-  const n = LEVELS[L.no]; if (touch) { for (const [a, b, c, d, t, k] of ends(W, H)) { panel(a, b, c, d); T(t, a + c / 2, b + d / 2, 16, k ? '#ffd04a' : '#ffffff', .5); } } else if (phT > 2 && Math.sin(time * 5) > -.4) T(n ? `點一下前往 第 ${n.no} 關 ${n.name}` : '感謝遊玩!點一下回標題', x + 24, y + 232, 16, '#ffd04a'); if (!touch) T('R 再玩一次   T 回標題', x + 24, y + 254, 13, '#ffffff');
+  const n = LEVELS[L.no]; if (touch) { for (const [a, b, c, d, t, k] of ends(W, H)) { panel(a, b, c, d); T(t, a + c / 2, b + d / 2, 16, k ? '#ffd04a' : '#ffffff', .5); } } else if (phT > 2 && Math.sin(time * 5) > -.4) T(n ? `點一下前往 第 ${n.no} 關 ${n.name}` : '點一下 繼續選舉 ▶《政壇大亂鬥》', x + 24, y + 232, 16, '#ffd04a'); if (!touch) T('R 再玩一次   T 回標題', x + 24, y + 254, 13, '#ffffff');
 }
-const ends = (W, H) => { const x = (W / 2 | 0) - 221, y = (H / 2 - 138 | 0) + 220, n = LEVELS[L.no]; return [[x, y, 96, 42, n ? '下一關' : '回標題', 1], [x + 101, y, 96, 42, '再玩一次'], ...(n ? [[x + 202, y, 96, 42, '回標題']] : [])]; };
+const ends = (W, H) => { const x = (W / 2 | 0) - 221, y = (H / 2 - 138 | 0) + 220, n = LEVELS[L.no]; return [[x, y, 96, 42, n ? '下一關' : '繼續選舉', 1], [x + 101, y, 96, 42, '再玩一次'], [x + 202, y, 96, 42, '回標題']]; };
+// 大結局之後「繼續選舉」:跳到另一款遊戲《政壇大亂鬥》
+const vote = () => { if (document.pointerLockElement) document.exitPointerLock(); location.href = 'https://aa38aa38-oss.github.io/LF2-Game/'; };
 const chips = (W, H) => LEVELS.map((l, i) => [(W / 2 | 0) - 237 + i * 160, H - 74, 154, 50]);
 function loading(W, H) { const l = going.l; R('#0c0822', 0, 0, W, H); T(`第 ${l.no} 關`, W / 2, H / 2 - 26, 20, '#8fe6ff', .5); T(l.name, W / 2, H / 2 + 8, 36, '#ffd04a', .5); if (l.sub) T(l.sub, W / 2, H / 2 + 46, 18, '#ff8ac0', .5); going.n++; }
 function title(W, H) {
