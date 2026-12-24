@@ -3,7 +3,7 @@ import { PixelRenderer, makeSky, toon, patch, flatMat, glowMat } from './gfx.js'
 import { tag, loft, tube, cyl, ball, box, merge } from './geo.js';
 import { Person } from './people.js';
 import { makeWeapon } from './hero.js';
-import { makeTouch } from './touch.js';
+import { makeTouch, corners } from './touch.js';
 import { makeAudio } from './audio.js';
 import L1 from './level1.js';
 import L2 from './level2.js';
@@ -195,10 +195,21 @@ const swap = () => { mode = mode === 'heavy' ? 'stream' : 'heavy'; gun.swap(); s
 addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) swap(); if (e.code === 'KeyO' && started && phase !== 'story' && phase !== 'load' && !e.repeat) { if (document.pointerLockElement) document.exitPointerLock(); else pause(!paused); } if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyM' && !e.repeat) { sound.mute = !sound.mute; if (started) say(sound.mute ? '靜音' : '聲音打開了', '#8fe6ff'); } if (e.code === 'KeyF' && !e.repeat) fullPref(!isFull()); if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock(); if (started && !paused && !e.repeat && !live()) { if (e.code === 'Space' || e.code === 'Enter') next(); if (e.code === 'KeyX') skip(); } if (phase === 'result' && !e.repeat && phT > 1.4) { if (e.code === 'KeyR') begin(true); if (e.code === 'KeyT') home(); } if (!started && !going && !e.repeat) { const l = LEVELS[+e.code.slice(5) - 1]; if (/^Digit/.test(e.code) && l) enter(l); if (e.code === 'Enter') enter(newest()); } key[e.code] = 1; }); addEventListener('keyup', (e) => { key[e.code] = 0; });
 addEventListener('blur', () => { for (const k in key) key[k] = 0; fire = aiming = false; });
 // 全螢幕:iPhone 的瀏覽器不支援,要從主畫面開
-const root = document.documentElement, canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches;
+const root = document.documentElement, canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen) && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled) !== false, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches;
 const save = () => { try { localStorage.setItem('justice-set', JSON.stringify(S)); } catch {} };
 async function full(v) { if (!canFull || v === isFull()) return; try { if (v) { await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen()); if (touch) await screen.orientation?.lock?.('landscape'); else await navigator.keyboard?.lock?.(['Escape']); } else await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); } catch {} }
-function fullPref(v) { S.full = +v; $('s-full').checked = v; save(); full(v); }
+function fullPref(v) { S.full = +v; $('s-full').checked = v; save(); return full(v); }
+// 全螢幕按鈕:能切就直接切;iPhone 不開放網頁切換,改成教他加到主畫面
+const showFull = () => canFull ? !standalone || isFull() : touch && !standalone;
+const toggleFull = async () => { if (!canFull) return guide(true); const v = !isFull(); await fullPref(v); if (v && !isFull() && touch) setTimeout(() => isFull() || guide(true), 400); }; // 瀏覽器拒絕時也給說明
+const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), inLine = /\bLine\//i.test(ua), inApp = inLine || /FBAN|FBAV|Instagram|Threads|MicroMessenger/i.test(ua);
+function guide(v) { if (started) pause(v); $('menu').hidden = true; $('tip').hidden = !v; }
+{ const steps = ios ? ['按「分享」(方框加向上箭頭),看不到就先按「⋯」', '選「加入主畫面」', '回主畫面點「正義俠」,打開就是全螢幕'] : ['按右上角選單,選「加到主畫面」', '或用 Chrome 開啟,再按「全螢幕」'];
+  if (inApp) steps.unshift(inLine ? '先按下面的黃色按鈕,換到手機的瀏覽器' : `按「⋯」選單,改用${ios ? ' Safari' : '瀏覽器'}開啟`);
+  $('why').textContent = ios ? 'iPhone 不讓網頁自己切全螢幕,加到主畫面就可以:' : '這個瀏覽器不能切全螢幕,可以這樣做:';
+  for (const t of steps) $('steps').append(Object.assign(document.createElement('li'), { textContent: t })); $('outside').hidden = !inLine; }
+$('outside').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('openExternalBrowser', '1'); location.href = u.href; }); // LINE 看到這個參數會改用外部瀏覽器開
+$('tip-close').addEventListener('click', () => guide(false));
 async function lock() { if (touch) return; try { await hud.requestPointerLock({ unadjustedMovement: true }); } catch { try { await hud.requestPointerLock(); } catch {} } }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && started) pause(true); else if (document.pointerLockElement) pause(false); });
 function pause(v) { paused = v; fire = aiming = false; for (const k in key) key[k] = 0; pad.clear(); $('menu').hidden = !v; }
@@ -209,11 +220,11 @@ $('quit').addEventListener('click', () => { pause(false); dlg = null; home(); })
 document.addEventListener('visibilitychange', () => { if (document.hidden && touch && live()) pause(true); });
 let last = null; const locked = () => document.pointerLockElement === hud;
 const inBox = (p, q) => p[0] > q[0] && p[0] < q[0] + q[2] && p[1] > q[1] && p[1] < q[1] + q[3];
-function menuTap(p) { if (going) return; if (canFull && inBox(p, fullBox())) return fullPref(!isFull()); const c = chips(HW, HH).findIndex(q => inBox(p, q)); enter(c < 0 ? newest() : LEVELS[c]); }
+function menuTap(p) { if (going) return; if (showFull() && inBox(p, fullBox())) return toggleFull(); const c = chips(HW, HH).findIndex(q => inBox(p, q)); enter(c < 0 ? newest() : LEVELS[c]); }
 const pad = makeTouch(hud, {
-  size: () => [HW, HH], map: (x, y) => { const [a, b] = turned ? [y, innerWidth - x] : [x, y]; return [a / VW * HW, b / VH * HH]; }, live,
+  size: () => [HW, HH], map: (x, y) => { const [a, b] = turned ? [y, sw() - x] : [x, y]; return [a / VH * HH - IN, b / VH * HH]; }, live, canFull: showFull, full: toggleFull,
   begin() { if (!touch) { touch = true; resize(); } audio(); }, fire(v) { fire = v; }, jump(v) { key.Space = +v; }, swap: () => swap(), aim() { aiming = !aiming; }, pause: () => pause(true),
-  look(dx, dy) { turn(dx * VW / HW, dy * VW / HW, .0058); },
+  look(dx, dy) { turn(dx * VH / HH, dy * VH / HH, .0058); },
   tap(p) {
     audio(); if (paused) return; if (!started) return menuTap(p);
     if (phase === 'result') { const n = LEVELS[L.no], i = ends(HW, HH).findIndex(q => inBox(p, q)); if (phT < 1.4 || i < 0) return; if (i === 1) begin(true); else if (i === 0) n ? travel(n) : vote(); else home(); return; }
@@ -239,7 +250,7 @@ function assist(d) {
 function shoot() {
   const heavy = mode === 'heavy'; cool = heavy ? .62 : .045;
   const d = assist(new THREE.Vector3(0, 0, -1).applyEuler(cam.rotation)), r = new THREE.Vector3(1, 0, 0).applyEuler(cam.rotation), u = new THREE.Vector3(0, 1, 0).applyEuler(cam.rotation);
-  const mz = gun.muzzle(HW, HH), x = new THREE.Vector3(mz[0], mz[1], .5).unproject(cam).sub(cam.position).normalize().multiplyScalar(1.15).add(cam.position);
+  const mz = gun.muzzle(HW + IN * 2, HH), x = new THREE.Vector3(mz[0], mz[1], .5).unproject(cam).sub(cam.position).normalize().multiplyScalar(1.15).add(cam.position);
   const aim = cam.position.clone().addScaledVector(d, 14).sub(x).normalize();
   if (heavy) { shots.add({ x, v: aim.multiplyScalar(34), life: 1.6, s: .17, len: 2.3, g: 1.5, c: WC[1], kind: 1 }); for (let i = 0; i < 16; i++) drops.add({ x: x.clone(), v: d.clone().multiplyScalar(4 + Math.random() * 7).add(new THREE.Vector3(rnd(2.2), rnd(2.2), rnd(2.2))), life: .35, s: .02 + Math.random() * .03, g: 6, c: pick(WC), len: 1.6 }); gun.shoot(1); shake = Math.max(shake, .3); snd('heavy'); }
   else { shots.add({ x, v: aim.multiplyScalar(30).add(new THREE.Vector3(rnd(.25), rnd(.25), rnd(.25))), life: 1.2, s: .065, len: 14, g: 2.5, c: pick([WC[1], WC[2], WC[0]]), kind: 2 }); if (Math.random() < .5) drops.add({ x: x.clone(), v: d.clone().multiplyScalar(9).add(new THREE.Vector3(rnd(1), rnd(1), rnd(1))), life: .5, s: .02, g: 8, c: WC[3] }); gun.shoot(.035); if (Math.random() < .4) snd('stream'); }
@@ -312,7 +323,7 @@ function txt(s, size, col, line = '#1a1238') { // 文字先畫好再去反鋸齒
   const lay = (color, off) => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const q = t.getContext('2d', { willReadFrequently: true }); q.font = f; q.textBaseline = 'middle'; q.fillStyle = color; q.fillText(s, 4, c.height / 2); const d = q.getImageData(0, 0, t.width, t.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = size < 17 ? Math.min(255, d.data[i] * 1.35) : d.data[i] > 105 ? 255 : 0; q.putImageData(d, 0, 0); for (const [x, y] of off) g.drawImage(t, x, y); };
   if (line) lay(line, [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1], [1, 2], [0, 2]]); lay(col, [[0, 0]]); return (tc[k] = c);
 }
-const R = (c, x, y, w, h) => { H2.fillStyle = c; H2.fillRect(x | 0, y | 0, w | 0, h | 0); };
+const R = (c, x, y, w, h) => { H2.fillStyle = c; if (IN && x === 0 && w === HW) { x = -IN - 1; w += IN * 2 + 2; } H2.fillRect(x | 0, y | 0, w | 0, h | 0); };
 const T = (s, x, y, z, c, a = 0, l) => { const t = txt(kb(s), z, c, l); H2.drawImage(t, x - t.width * a | 0, y - t.height / 2 | 0); };
 function panel(x, y, w, h) { // 斜角電子錶外框
   const cut = (i, c) => { H2.fillStyle = c; const k = 6; H2.beginPath(); H2.moveTo(x + i + k, y + i); H2.lineTo(x + w - i - k, y + i); H2.lineTo(x + w - i, y + i + k); H2.lineTo(x + w - i, y + h - i - k); H2.lineTo(x + w - i - k, y + h - i); H2.lineTo(x + i + k, y + h - i); H2.lineTo(x + i, y + h - i - k); H2.lineTo(x + i, y + i + k); H2.fill(); };
@@ -322,22 +333,22 @@ const SEG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '
 function digit(n, x, y, c, w = 13, h = 24) { const s = SEG[n], m = h / 2; [[2, 0, w - 4, 3], [0, 2, 3, m - 3], [w - 3, 2, 3, m - 3], [2, m - 1, w - 4, 3], [0, m + 1, 3, m - 3], [w - 3, m + 1, 3, m - 3], [2, h - 3, w - 4, 3]].forEach((r, i) => R(s[i] === '1' ? c : '#262058', x + r[0], y + r[1], r[2], r[3])); }
 function bar(x, y, n, v, c1, c2) { for (let i = 0; i < n; i++) { const on = i / n < v; R(on ? c1 : '#262b5e', x + i * 8, y, 7, 10); R(on ? c2 : '#313873', x + i * 8, y, 7, 3); } }
 function drawHud(W, H) {
-  H2.clearRect(0, 0, W, H);
+  const WW = W + IN * 2; H2.clearRect(-IN - 1, 0, WW + 2, H);
   if (phase === 'load') return loading(W, H); if (phase === 'story') return story(W, H);
-  if (started && phase !== 'title') gun.draw(H2, W, H);
+  if (started && phase !== 'title') gun.draw(H2, W + IN, H);
   // 對話泡泡
   if (!dlg && phase !== 'result' && phase !== 'fail') for (const p of [...people, ...(boss.gang || []), boss]) if (p.said && p.root.visible) {
-    V1.copy(p.pos).setY(p.pos.y + p.headY + .1).project(cam); if (V1.z > 1 || Math.abs(V1.x) > 1.1) continue; const t = txt(p.said, 16, '#2a1a48', ''), x = clamp((V1.x * .5 + .5) * W, 70, W - 70) | 0, y = clamp((-V1.y * .5 + .5) * H, 60, H - 120) | 0, w = t.width + 8, h = 25;
+    V1.copy(p.pos).setY(p.pos.y + p.headY + .1).project(cam); if (V1.z > 1 || Math.abs(V1.x) > 1.1) continue; const t = txt(p.said, 16, '#2a1a48', ''), x = clamp(W / 2 + V1.x * .5 * WW, 70, W - 70) | 0, y = clamp((-V1.y * .5 + .5) * H, 60, H - 120) | 0, w = t.width + 8, h = 25;
     let wob = Math.sin(time * 22) > 0 ? 1 : 0;
     if (p.state !== 'cry' && p.state !== 'rage') wob = 0; R('#1a1238', x - w / 2 - 1, y - h - 9 + wob, w + 2, h + 2); R('#1a1238', x - w / 2 - 3, y - h - 7 + wob, w + 6, h - 2); R('#ffffff', x - w / 2 - 1, y - h - 7 + wob, w + 2, h - 2); for (let i = 0; i < 7; i++) { R('#1a1238', x - 7 + i, y - 8 + i + wob, 15 - i * 2, 2); R('#ffffff', x - 5 + i, y - 10 + i + wob, 11 - i * 2, 2); } H2.drawImage(t, x - t.width / 2 | 0, y - h - 9 + wob);
     if (p.state === 'cry' && p.st > .35) { const q = p.o.gang ? ['反省', '#1c8a5c'] : p.o.bad ? ['罰單', '#e02440'] : ['誤判', '#5a3fb0']; R('#1a1238', x + w / 2 - 12, y - h - 24, 42, 22); R('#fff6dc', x + w / 2 - 10, y - h - 22, 38, 18); T(q[0], x + w / 2 + 9, y - h - 13, 15, q[1], .5, ''); }
   }
   if (live()) for (const p of phase === 'boss' ? boss.gang || [] : people) if (p.cutting && p.dist < 22 || p.shove > 0 && p.alive && p.dist < 14) { // 插隊的人頭上跳警示,後面排隊的人冒怒氣
-    V1.copy(p.pos).setY(p.pos.y + p.headY + .12).project(cam); if (V1.z > 1 || Math.abs(V1.x) > 1) continue; const x = (V1.x * .5 + .5) * W | 0, y = (-V1.y * .5 + .5) * H - (p.said ? 52 : 14) - Math.abs(Math.sin(time * 7)) * 4 | 0;
+    V1.copy(p.pos).setY(p.pos.y + p.headY + .12).project(cam); if (V1.z > 1 || Math.abs(V1.x) > 1) continue; const x = W / 2 + V1.x * .5 * WW | 0, y = (-V1.y * .5 + .5) * H - (p.said ? 52 : 14) - Math.abs(Math.sin(time * 7)) * 4 | 0;
     if (p.cutting) { R('#ffffff', x - 27, y - 13, 54, 26); R('#e3203c', x - 25, y - 11, 50, 22); T('插隊!', x + 2, y, 16, '#ffe36a', .5); } else if (!p.said) T('!!', x, y, 18, '#ff5a5a', .5); }
   if (!started) return title(W, H);
   if (dlg) return speech(W, H); if (phase === 'fail') return failed(W, H); if (phase === 'result') return result(W, H);
-  if (hurtT > 0) { const g = H2.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .6); g.addColorStop(0, '#ff204000'); g.addColorStop(1, `rgba(255,32,64,${hurtT * .6})`); H2.fillStyle = g; H2.fillRect(0, 0, W, H); }
+  if (hurtT > 0) { const g = H2.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .6); g.addColorStop(0, '#ff204000'); g.addColorStop(1, `rgba(255,32,64,${hurtT * .6})`); H2.fillStyle = g; H2.fillRect(-IN - 1, 0, WW + 2, H); }
   // 還在生氣、但不在畫面內的人:邊緣提醒
   for (const p of people) if (p.state === 'rage') { const a = Math.atan2(p.pos.x - pos.x, -(p.pos.z - pos.z)) + yaw, d = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(d) > .75) { const sx = d > 0 ? W - 22 : 12; T(d > 0 ? '▶' : '◀', sx, H / 2, 22, '#ff5a4a', 0); } }
   // 準心
@@ -347,7 +358,7 @@ function drawHud(W, H) {
   const w = 150, x = W - w - 8; panel(x, 8, w, 76); T('正義分數', x + w / 2, 21, 13, '#ffd04a', .5); const n = Math.round(Math.abs(shown)), s = String(Math.min(9999, n)).padStart(4, '0'); R(shown < -.5 ? '#ff5a6a' : '#262058', x + 14, 45, 12, 4); [...s].forEach((d, i) => digit(+d, x + 36 + i * 25, 32, shown < -.5 ? '#ff8a94' : '#e2fbff', 18, 29)); bar(x + 12, 67, 16, justice / 100, justice > 30 ? '#f0a020' : '#e83048', justice > 30 ? '#ffdc60' : '#ff8a8a');
   // 左下:頭像、水量、模式
   if (faces.complete) { const z = touch ? 62 : 74, ix = !touch ? 12 : phase === 'boss' ? 8 : 172, iy = touch ? 8 : H - 37 - z, j = mood === 'hurt' && hurtT > .3 ? rnd(2) : 0; H2.imageSmoothingEnabled = true; H2.imageSmoothingQuality = 'high'; H2.drawImage(faces, MOODS.indexOf(mood) * 240, 0, 240, 240, ix + j, iy, z, z); H2.imageSmoothingEnabled = false; }
-  if (touch) pad.draw(H2, W, H, { fire, aim: aiming, heavy: mode === 'heavy' }, T); else { panel(8, H - 38, 132, 30); T(mode === 'heavy' ? '重砲' : '強力水柱', 18, H - 22, 15, '#ffffff'); T('Q 切換', 132, H - 22, 12, '#ffd04a', 1); }
+  if (touch) pad.draw(H2, W, H, { fire, aim: aiming, heavy: mode === 'heavy', full: isFull() }, T); else { panel(8, H - 38, 132, 30); T(mode === 'heavy' ? '重砲' : '強力水柱', 18, H - 22, 15, '#ffffff'); T('Q 切換', 132, H - 22, 12, '#ffd04a', 1); }
   if (S.guide) { const gx = H * .24 | 0, gy = H * .15 | 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { R('#ffffff66', cx + a * gx - (a > 0 ? 9 : 0), cy + b * gy, 10, 1); R('#ffffff66', cx + a * gx, cy + b * gy - (b > 0 ? 9 : 0), 1, 10); } }
   mission(W, H, cx);
   pops.forEach((p, i) => T(p.t, cx, H * (phase === 'boss' ? .23 : .17) + i * 22 - (p.life > 2 ? (p.life - 2) * 40 : 0), i % 2 ? 16 : 20, p.c, .5));
@@ -356,7 +367,7 @@ const clock = (t) => `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`;
 const aimTo = (x, z) => { const a = Math.atan2(x - pos.x, -(z - pos.z)) + yaw, d = Math.atan2(Math.sin(a), Math.cos(a)); return Math.abs(d) < .5 ? '▲' : Math.abs(d) > 2.4 ? '▼' : d > 0 ? '▶' : '◀'; };
 function mission(W, H, cx) {
   if (phase === 'boss') { // 頭目血條
-    const w = 250, x = cx - w / 2 | 0; panel(x - 8, 6, w + 16, 46); const st = boss.status; T(B.bossName, x + 2, 18, 15, '#ffd04a'); if (boss.hp > 0) T(st[0], x + w - 2, 18, 13, st[1] ? '#8dff9a' : '#cfe6ff', 1);
+    const w = 250, x = Math.min(cx - w / 2, touch ? W - 471 : W) | 0; panel(x - 8, 6, w + 16, 46); const st = boss.status; T(B.bossName, x + 2, 18, 15, '#ffd04a'); if (boss.hp > 0) T(st[0], x + w - 2, 18, 13, st[1] ? '#8dff9a' : '#cfe6ff', 1);
     for (let i = 0; i < boss.max; i++) { const q = w / boss.max; R(i < boss.hp ? '#e83048' : '#3a2050', x + i * q, 29, q - 2, 9); if (i < boss.hp) R('#ff8a8a', x + i * q, 29, q - 2, 3); } R('#3a3568', x, 41, w, 4); R('#d9c8ec', x, 41, w * Math.max(0, boss.shield), 4);
     if (boss.act === 'crowd' && live()) { let b = null; for (const p of boss.gang) if (p.state === 'idle' && (!b || p.dist < b.dist)) b = p; if (b && !(touch && pops.length)) T(`${aimTo(b.pos.x, b.pos.z)} 最近的違規者 ${b.dist | 0}m`, cx, 64, 14, '#ffe36a', .5); } return;
   }
@@ -364,14 +375,14 @@ function mission(W, H, cx) {
   if (gateOpen) { T(`${aimTo(0, L.enter - 2)} ${L.gateName} ${Math.max(0, pos.z - L.enter) | 0}m`, 18, 41, 17, '#ffffff'); T(L.gateSub, 18, 58, 13, '#c9c0f0'); }
   else { T('制裁違規', 18, 40, 16, '#ffffff'); T(`${caught}/${L.quota}`, 156, 40, 18, '#8dff9a', 1); for (let i = 0; i < L.quota; i++) R(i < caught ? '#58d878' : '#30386e', 18 + i * 139 / L.quota, 54, 139 / L.quota - 3, 7); }
   if (introT > 0 && phase === 'play') { // 開場只講三件事:打誰、別打誰、怎麼打
-    const w = 372, k = Math.min(1, (7 - introT) * 4, introT * 4), x = cx - w / 2 | 0, y = H * .2 - (1 - k) * 160 | 0; panel(x, y, w, 88); T(L.goal, cx, y + 23, 19, '#ffd04a', .5); T(L.careful, cx, y + 46, 14, '#ffffff', .5); T('左鍵噴水   右鍵看清楚   Q 換水砲', cx, y + 68, 14, '#8fe6ff', .5); }
+    const w = 372, k = Math.min(1, (7 - introT) * 4, introT * 4), x = cx - w / 2 | 0, y = Math.max(H * .2, touch ? 98 : 0) - (1 - k) * 190 | 0; panel(x, y, w, 88); T(L.goal, cx, y + 23, 19, '#ffd04a', .5); T(L.careful, cx, y + 46, 14, '#ffffff', .5); T('左鍵噴水   右鍵看清楚   Q 換水砲', cx, y + 68, 14, '#8fe6ff', .5); }
   else if (!gateOpen) { let b = null; for (const p of people) if (p.o.bad && p.alive && p.state !== 'rage' && (!b || p.dist < b.dist)) b = p; if (b && b.dist > 11) T(`${aimTo(b.pos.x, b.pos.z)} ${L.sniff} ${b.dist | 0}m`, 14, 82, 14, '#e6d8ff'); }
   if (card) { const c = L.cards[card.k], k = Math.min(1, (6 - card.t) * 5, card.t * 5), a = txt(c.ok, 14, '#ffffff'), b = txt(c.no, 14, '#ffffff'), w = Math.max(a.width, b.width, 130) + 36, x = W - (w + 8) * k | 0, y = 92; panel(x, y, w, 76); T(c.t, x + 12, y + 17, 16, '#ffd04a'); T('○', x + 10, y + 38, 14, '#8dff9a'); H2.drawImage(a, x + 26, y + 38 - a.height / 2 | 0); T('×', x + 10, y + 58, 15, '#ff8a8a'); H2.drawImage(b, x + 26, y + 58 - b.height / 2 | 0); }
 }
 const type = (s, t, v) => { s = kb(s); const n = t * v | 0; return s.slice(0, n).split('\n'); };
 const more = (W, H) => { if (Math.sin(time * 6) > -.3) T('點一下繼續 ▼', W - 26, H - 20, 13, '#8fe6ff', 1); if (touch) { const [x, y, w, h] = skipBox(0); panel(x, y, w, h); T('跳過', x + w / 2, y + h / 2, 15, '#ffffff', .5); } else T('X 跳過', 26, H - 20, 13, '#a8a0d8'); };
 function story(W, H) {
-  const p = L.pics[reel.a[reel.i][0]], s = reel.a[reel.i][1]; R('#0c0822', 0, 0, W, H); const k = Math.max(W / 800, (H - 70) / 450) * (1.02 + Math.min(phT, 8) * .004), w = 800 * k, h = 450 * k;
+  const p = L.pics[reel.a[reel.i][0]], s = reel.a[reel.i][1]; R('#0c0822', 0, 0, W, H); const k = Math.max((W + IN * 2) / 800, (H - 70) / 450) * (1.02 + Math.min(phT, 8) * .004), w = 800 * k, h = 450 * k;
   if (p.complete) { H2.imageSmoothingEnabled = true; H2.drawImage(p, (W - w) / 2, (H - 70 - h) / 2, w, h); H2.imageSmoothingEnabled = false; } R('#0c0822', 0, H - 92, W, 92); R('#4f86ee', 0, H - 93, W, 2); type(s, phT, 22).forEach((l, i) => T(l, W / 2, H - 70 + i * 26, 20, '#ffffff', .5)); more(W, H);
 }
 // 大集合:三關的違規者一排一排跳出來
@@ -412,21 +423,21 @@ function title(W, H) {
   const t = txt('正 義 俠', 62, '#ffdc4a', '#c01f48'); H2.drawImage(txt('正 義 俠', 62, '#1a1238', '#1a1238'), cx - t.width / 2 + 4 | 0, 21); H2.drawImage(t, cx - t.width / 2 | 0, 16);
   chips(W, H).forEach(([x, y, w, h], i) => { const l = LEVELS[i], b = best(l), on = l === newest(); panel(x, y, w, h); if (on && Math.sin(time * 5) > -.2) { R('#ffd04a', x + 8, y + 4, w - 16, 2); R('#ffd04a', x + 8, y + h - 6, w - 16, 2); } T(`${l.no}  ${l.name}`, x + w / 2, y + 17, 17, on ? '#ffd04a' : '#ffffff', .5); T(b ? `最佳 ${b.g}  ${b.score} 分` : on ? '點一下開始' : l.sub || '還沒制裁', x + w / 2, y + 36, 12, b ? '#8dff9a' : '#8fe6ff', .5); });
   T(touch ? '左手推桿走路   右手滑動看四周   按鈕噴水' : 'WASD 移動  左鍵噴水  右鍵看清楚  Q 換水砲  空白鍵跳  F 全螢幕  M 靜音  Esc 設定', cx, H - 11, 12, '#ffffff', .5);
-  if (canFull) { const [x, y, w, h] = fullBox(), f = isFull(), k = f ? -1 : 1; panel(x, y, w, h); T(f ? '離開全螢幕' : '全螢幕', x + w - 10, y + h / 2, 14, '#ffffff', 1); for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = x + 19 + a * 7, v = y + h / 2 + b * 6; R('#ffd04a', u - (a * k > 0 ? 4 : 0), v - 1, 5, 2); R('#ffd04a', u - 1, v - (b * k > 0 ? 4 : 0), 2, 5); } }
-  else if (touch && !standalone) { T('想要全螢幕:按瀏覽器的「分享」', W - 12, 18, 12, '#ffffff', 1); T('→「加入主畫面」,再從主畫面打開', W - 12, 35, 12, '#ffffff', 1); }
+  if (showFull()) { const [x, y, w, h] = fullBox(), f = isFull(), k = f ? -1 : 1; panel(x, y, w, h); T(f ? '離開全螢幕' : '全螢幕', x + w - 10, y + h / 2, 14, '#ffffff', 1); corners(H2, x + 19, y + h / 2, f); }
 }
 
 const skipBox = (e) => dlg ? [HW - 96 - e, 10 - e, 84 + e * 2, 34 + e * 2] : [10 - e, HH - 42 - e, 84 + e * 2, 34 + e * 2];
 const fullBox = () => { const w = isFull() ? 122 : 92; return [HW - w - 10, 10, w, 32]; };
-let HW = 640, HH = 360, VW = 1, VH = 1, turned = false, size0 = ''; // 手機直拿時,整個畫面轉 90 度變橫的
-const sizeKey = () => [innerWidth, innerHeight, devicePixelRatio, touch] + '';
+let IN = 0, HW = 640, HH = 360, VW = 1, VH = 1, turned = false, size0 = ''; // 手機直拿時,整個畫面轉 90 度變橫的
+const sw = () => root.clientWidth, sh = () => root.clientHeight, inset = (k) => parseFloat(root.style.getPropertyValue('--safe-' + k)) || 0; // IN:左右讓開瀏海的寬度,兩邊一樣寬準心才在正中間
+const sizeKey = () => [sw(), sh(), inset('l'), inset('r'), inset('t'), inset('b'), devicePixelRatio, touch] + '';
 function resize() {
-  size0 = sizeKey(); turned = touch && innerHeight > innerWidth; VW = turned ? innerHeight : innerWidth; VH = turned ? innerWidth : innerHeight;
+  size0 = sizeKey(); turned = touch && sh() > sw(); VW = turned ? sh() : sw(); VH = turned ? sw() : sh();
   const dpr = devicePixelRatio || 1, dw = Math.round(VW * dpr), dh = Math.round(VH * dpr), s = Math.max(1, Math.round(dh / lines)), w = Math.ceil(dw / s), h = Math.ceil(dh / s);
   px.resize(w, h); const v = $('view'); v.style.width = w * s / dpr + 'px'; v.style.height = h * s / dpr + 'px';
-  const hd = touch ? Math.min(2, dpr) : dpr; hud.width = Math.round(VW * hd); hud.height = Math.round(VH * hd); for (const e of [hud, $('menu')]) { e.style.width = VW + 'px'; e.style.height = VH + 'px'; }
-  for (const e of [v, hud, $('menu')]) e.style.transform = turned ? `translateX(${innerWidth}px) rotate(90deg)` : '';
-  const k = touch ? Math.min(hud.height / 360, hud.width / 640) : Math.max(1, hud.height / 400); HW = hud.width / k; HH = hud.height / k; H2.setTransform(k, 0, 0, k, 0, 0); H2.imageSmoothingEnabled = false;
+  const hd = touch ? Math.min(2, dpr) : dpr; hud.width = Math.round(VW * hd); hud.height = Math.round(VH * hd); for (const e of [hud, $('menu'), $('tip')]) { e.style.width = VW + 'px'; e.style.height = VH + 'px'; }
+  for (const e of [v, hud, $('menu'), $('tip')]) e.style.transform = turned ? `translateX(${sw()}px) rotate(90deg)` : '';
+  const side = touch ? (turned ? Math.max(inset('t'), inset('b')) : Math.max(inset('l'), inset('r'))) * hd : 0, k = touch ? Math.min(hud.height / 360, (hud.width - side * 2) / 640) : Math.max(1, hud.height / 400); IN = side / k; HW = hud.width / k - IN * 2; HH = hud.height / k; H2.setTransform(k, 0, 0, k, side, 0); H2.imageSmoothingEnabled = false;
   const as = w / h; vfov = clamp(2 * Math.atan(Math.tan(S.fov * Math.PI / 360) / as) * 180 / Math.PI, 40, 85); cam.aspect = as;
 }
 load(L1); addEventListener('resize', resize); resize();
