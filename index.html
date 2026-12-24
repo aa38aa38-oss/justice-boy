@@ -15,10 +15,10 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#120c30;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{position:fixed;inset:0}
 canvas{position:fixed;left:0;top:0;image-rendering:pixelated;display:block;touch-action:none}
-#view,#hud,#menu,#tip{transform-origin:0 0}
+#view,#hud,#menu,#tip,#door{transform-origin:0 0}
 #hud{cursor:crosshair;image-rendering:auto}
-#menu,#tip{position:fixed;left:0;top:0;display:flex;align-items:center;justify-content:center;background:#120c30b0;font:700 16px "Microsoft JhengHei","PingFang TC",sans-serif;color:#fff}
-#menu[hidden],#tip[hidden]{display:none}
+#menu,#tip,#door{position:fixed;left:0;top:0;display:flex;align-items:center;justify-content:center;background:#120c30b0;font:700 16px "Microsoft JhengHei","PingFang TC",sans-serif;color:#fff}
+#menu[hidden],#tip[hidden],#door[hidden],#door [hidden]{display:none}
 #box{background:#17123f;border:4px solid #4f86ee;box-shadow:0 0 0 4px #120c30;padding:22px 28px;width:340px;max-width:80%;max-height:92%;box-sizing:border-box;overflow:auto}
 #box h2{margin:0 0 14px;color:#ffd04a;font-size:22px}
 #box label{display:block;margin:12px 0}
@@ -27,12 +27,17 @@ canvas{position:fixed;left:0;top:0;image-rendering:pixelated;display:block;touch
 #box input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;accent-color:#ffb52e}
 #resume{width:100%;margin-top:10px;padding:12px;font:inherit;font-size:18px;border:0;background:#ffb52e;color:#1a1238;cursor:pointer}
 #quit{width:100%;margin-top:8px;padding:9px;font:inherit;border:2px solid #4f86ee;background:none;color:#fff;cursor:pointer}
+#to-door{width:100%;margin-top:8px;padding:9px;font:inherit;border:2px solid #ffd04a;background:none;color:#ffd04a;cursor:pointer}
+#door section{background:#17123f;border:4px solid #ffd04a;box-shadow:0 0 0 4px #120c30;padding:12px 20px;width:540px;max-width:80%;max-height:94%;box-sizing:border-box;overflow:auto;text-align:center}
+#door h2{margin:0;color:#ffd04a;font-size:20px}#door h3{margin:8px 0 4px;color:#8fe6ff;font-size:15px;text-align:left}#pin-dots{margin:10px 0;font-size:20px;color:#8fe6ff;min-height:28px}
+#door .row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#keys.row{grid-template-columns:repeat(5,1fr)}#door .end{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+#door button{min-height:44px;font:inherit;padding:0;border:2px solid #4f86ee;background:#0f0b2c;color:#fff;cursor:pointer}#door button[aria-pressed=true]{background:#ffb52e;border-color:#ffb52e;color:#1a1238}#door button:focus-visible{outline:3px solid #8fe6ff}
 #box [hidden]{display:none}
 #tip-box{background:#17123f;border:4px solid #4f86ee;box-shadow:0 0 0 4px #120c30;padding:16px 24px;width:520px;max-width:80%;max-height:92%;box-sizing:border-box;overflow:auto}
 #tip h2{margin:0 0 8px;color:#ffd04a;font-size:20px}#tip p{margin:0}#tip ol{margin:8px 0 12px;padding-left:1.5em;line-height:1.7;color:#8fe6ff}
 #tip-go{display:flex;gap:12px}#tip button{flex:1;min-height:44px;font:inherit;border:2px solid #4f86ee;background:none;color:#fff;cursor:pointer}#tip #outside{border:0;background:#ffb52e;color:#1a1238}#tip button[hidden]{display:none}
 #l-full i{font-style:normal}
-@media (pointer:coarse){#box{width:560px;max-width:92%;padding:10px 20px;display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#box h2{grid-column:1/3;margin:0;font-size:18px}#box label{margin:5px 0}#box #l-full{grid-column:1/3}#box #l-full i{display:none}#quit{order:1;margin-top:6px}#resume{order:2;margin-top:6px}}
+@media (pointer:coarse){#box{width:560px;max-width:92%;padding:10px 20px;display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#box h2{grid-column:1/3;margin:0;font-size:18px}#box label{margin:5px 0}#box #l-full i{display:none}#to-door{margin-top:0;padding:6px}#quit{order:1;grid-column:1;margin-top:6px}#resume{order:2;grid-column:2;margin-top:6px}}
 #resume:focus-visible,#quit:focus-visible,#box input:focus-visible{outline:3px solid #8fe6ff;outline-offset:2px}
 </style>
 </head>
@@ -51,6 +56,7 @@ canvas{position:fixed;left:0;top:0;image-rendering:pixelated;display:block;touch
 <label id="l-full"><input id="s-full" type="checkbox"> 全螢幕遊玩<i>(F 鍵也可以)</i></label>
 <button id="resume">繼續制裁</button>
 <button id="quit">回標題</button>
+<button id="to-door" hidden>場景選單</button>
 </div></div>
 <div id="tip" hidden><div id="tip-box">
 <h2>全螢幕玩法</h2>
@@ -59,6 +65,10 @@ canvas{position:fixed;left:0;top:0;image-rendering:pixelated;display:block;touch
 <div id="tip-go"><button id="outside">用手機瀏覽器開啟</button>
 <button id="tip-close">知道了</button></div>
 </div></div>
+<div id="door" hidden>
+<section id="pin"><h2>請輸入密碼</h2><div id="pin-dots" aria-live="polite"></div><div id="keys" class="row"></div><div class="row end"><button id="pin-clear">清除</button><button id="pin-close">關閉</button></div></section>
+<section id="jump"><h2>場景選單</h2><div id="tabs" class="row" style="margin-top:8px"></div><h3>直接去玩</h3><div id="go-play" class="row"></div><h3>看劇情(看完會回到這裡)</h3><div id="go-see" class="row"></div><div class="row end"><button id="jump-close">關閉</button></div></section>
+</div>
 <script src="game.js"></script>
 </body>
 </html>

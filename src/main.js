@@ -4,6 +4,7 @@ import { tag, loft, tube, cyl, ball, box, merge } from './geo.js';
 import { Person } from './people.js';
 import { makeWeapon } from './hero.js';
 import { makeTouch, corners } from './touch.js';
+import { makeDoor } from './door.js';
 import { makeAudio } from './audio.js';
 import L1 from './level1.js';
 import L2 from './level2.js';
@@ -149,7 +150,7 @@ function listen() {
   sound.update({ song: phase === 'boss' ? 'boss' : 'main', vol: VOL[phase] * (dlg ? .6 : 1) * (paused ? .5 : 1), dull: paused || phase === 'fail', phones: !paused, hush: !!dlg, list });
 }
 // 流程:title → story → talk → play → talk → boss → talk → result(或 fail)
-let phase = 'title', phT = 0, gateOpen = false, caught = 0, introT = 0, bossTry = false, dlg = null, card = null, idleT = 0, won = null, tip = 0, going = null;
+let phase = 'title', phT = 0, gateOpen = false, caught = 0, introT = 0, bossTry = false, dlg = null, card = null, idleT = 0, won = null, tip = 0, going = null, cheat = false;
 const seen = {}, stat = { ok: 0, bad: 0, hurt: 0, time: 0, retry: 0 }, live = () => started && !dlg && !paused && (phase === 'play' || phase === 'boss');
 const SAVE = (() => { try { return JSON.parse(localStorage.getItem('justice-save')) || {}; } catch { return {}; } })();
 const to = (p) => { phase = p; phT = 0; fire = aiming = false; };
@@ -160,11 +161,12 @@ function next() { // 點擊或空白鍵
   if (phT < 1.4) return; if (phase === 'fail') retry(); else if (phase === 'result') { const n = LEVELS[L.no]; if (n) travel(n); else vote(); }
 }
 const play = (a, done) => { reel = { a, i: 0, done }; to('story'); };
-const travel = (l) => { going = { l, n: 0 }; to('load'); }, home = () => { to('title'); started = false; if (document.pointerLockElement) document.exitPointerLock(); };
+const travel = (l, then) => { going = { l, n: 0, then }; to('load'); }, home = () => { to('title'); started = false; if (document.pointerLockElement) document.exitPointerLock(); };
 const best = (l) => SAVE['l' + l.no], newest = () => LEVELS.find(l => !best(l)) || L1;
 function endTalk() { const d = dlg.done; dlg = null; if (d) d(); }
 function skip() { if (phase === 'story') reel.done(); else if (dlg) endTalk(); }
 function begin(again) { // 從頭開始這一關
+  cheat = false;
   Object.assign(stat, { ok: 0, bad: 0, hurt: 0, time: 0, retry: 0 }); score = shown = caught = 0; justice = 60; gateOpen = bossTry = false; introT = again ? 0 : 7; idleT = 0; won = null; mode = 'heavy'; hurtT = 0;
   pos.set(L.spawn[0], 0, L.spawn[1]); vel.set(0, 0, 0); yaw = 0; pitch = .02; clean(); card = null; for (const k in seen) delete seen[k]; for (const p of people) { p.si = 0; p.reset(); } L.boss2?.hide(); L.boss2?.fresh(); setBoss(0); boss.hide(); to('play'); if (again) say('重新巡邏!', '#ffd04a');
 }
@@ -183,7 +185,7 @@ function flow(dt) {
   }
   if (card && (card.t -= dt) < 0) card = null;
   if (phase === 'boss' && boss.state === 'cry' && boss.st > 1.9) { const g = grade(stat); won = { ...g, ...stat, score: score + g.p * 5 };
-    const end = () => { to('result'); snd('good'); const id = 'l' + L.no; if (!SAVE[id] || won.score > SAVE[id].score) { SAVE[id] = { g: won.g, score: won.score }; try { localStorage.setItem('justice-save', JSON.stringify(SAVE)); } catch {} } };
+    const end = () => { to('result'); snd('good'); const id = 'l' + L.no; if (!cheat && (!SAVE[id] || won.score > SAVE[id].score)) { SAVE[id] = { g: won.g, score: won.score }; try { localStorage.setItem('justice-save', JSON.stringify(SAVE)); } catch {} } };
     if (!fin && L.final) talk(L.down, () => play(L.final.reel, () => { L.boss.hide(); setBoss(1); startBoss(); })); else talk(B.down, () => L.ending ? play(L.ending, end) : end()); }
 }
 function grade(s) {
@@ -212,7 +214,7 @@ $('outside').addEventListener('click', () => { const u = new URL(location.href);
 $('tip-close').addEventListener('click', () => guide(false));
 async function lock() { if (touch) return; try { await hud.requestPointerLock({ unadjustedMovement: true }); } catch { try { await hud.requestPointerLock(); } catch {} } }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && started) pause(true); else if (document.pointerLockElement) pause(false); });
-function pause(v) { paused = v; fire = aiming = false; for (const k in key) key[k] = 0; pad.clear(); $('menu').hidden = !v; }
+function pause(v) { paused = v; fire = aiming = false; for (const k in key) key[k] = 0; pad.clear(); $('menu').hidden = !v; $('to-door').hidden = !door.unlocked; }
 for (const id of ['music', 'sound', 'fov', 'sens', 'sway', 'guide', 'full']) { const e = $('s-' + id), o = $('o-' + id), show = () => { if (o) o.textContent = S[id] + (id === 'fov' ? '°' : '%'); }; if (e.type === 'checkbox') e.checked = !!S[id]; else e.value = S[id]; show(); e.addEventListener('input', () => { S[id] = e.type === 'checkbox' ? +e.checked : +e.value; show(); save(); if (id === 'full') full(!!S.full); resize(); }); }
 if (!canFull) $('l-full').hidden = true;
 $('resume').addEventListener('click', () => { pause(false); lock(); if (S.full) full(true); });
@@ -220,7 +222,10 @@ $('quit').addEventListener('click', () => { pause(false); dlg = null; home(); })
 document.addEventListener('visibilitychange', () => { if (document.hidden && touch && live()) pause(true); });
 let last = null; const locked = () => document.pointerLockElement === hud;
 const inBox = (p, q) => p[0] > q[0] && p[0] < q[0] + q[2] && p[1] > q[1] && p[1] < q[1] + q[3];
-function menuTap(p) { if (going) return; if (showFull() && inBox(p, fullBox())) return toggleFull(); const c = chips(HW, HH).findIndex(q => inBox(p, q)); enter(c < 0 ? newest() : LEVELS[c]); }
+let taps = 0, tapT = 0;
+function menuTap(p) { if (going || door.open) return; if (showFull() && inBox(p, fullBox())) return toggleFull(); const c = chips(HW, HH).findIndex(q => inBox(p, q)); if (c >= 0 && !taps) return enter(LEVELS[c]);
+  clearTimeout(tapT); if (++taps >= 9) { taps = 0; return door.show(); } // 連點 9 下開暗門;只點一兩下就照常開始
+  tapT = setTimeout(() => { const n = taps; taps = 0; if (n < 3 && !started && !going && $('tip').hidden) enter(newest()); }, 600); }
 const pad = makeTouch(hud, {
   size: () => [HW, HH], map: (x, y) => { const [a, b] = turned ? [y, sw() - x] : [x, y]; return [a / VH * HH - IN, b / VH * HH]; }, live, canFull: showFull, full: toggleFull,
   begin() { if (!touch) { touch = true; resize(); } audio(); }, fire(v) { fire = v; }, jump(v) { key.Space = +v; }, swap: () => swap(), aim() { aiming = !aiming; }, pause: () => pause(true),
@@ -240,6 +245,22 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault());
 
+// 暗門:跳到任何場景;看完劇情會回到選單。跳關打出來的分數不列入最佳紀錄
+const door = makeDoor({
+  closed() { if (started) pause(true); },
+  jump(i, last, k) {
+    pause(false); dlg = null; started = true; audio(); lock(); const back = () => { home(); door.show(); };
+    travel(LEVELS[i], () => {
+      if (k === 'story') return play(L.story, back); if (k === 'reel') return play(L.final.reel, back); if (k === 'ending') return play(L.ending, back);
+      begin(); if (k === 'start') return; cheat = true; introT = 0;
+      if (k === 'gate' || k === 'gateTalk') { caught = L.quota; gateOpen = true; pos.set(0, 0, L.gate + 2); if (k === 'gateTalk') talk(L.gateTalk, back); return; }
+      setBoss(last ? 1 : 0); if (k === 'boss') return startBoss(true);
+      if (k === 'result') { won = { ...grade(stat), ...stat, score: 0 }; return to('result'); }
+      startBoss(true); clean(); if (k === 'down') { boss.state = 'cry'; boss.st = 2; } else boss.state = 'pose'; talk(B[k], back);
+    });
+  },
+});
+$('to-door').addEventListener('click', () => { $('menu').hidden = true; door.show(); });
 function enter(l) { started = true; audio(); lock(); if (S.full) full(true); travel(l); }
 // 手機輔助瞄準:準心很接近違規者或頭目時,水會自己彎過去一點;不會幫你瞄無辜的人
 function assist(d) {
@@ -435,13 +456,13 @@ function resize() {
   size0 = sizeKey(); turned = touch && sh() > sw(); VW = turned ? sh() : sw(); VH = turned ? sw() : sh();
   const dpr = devicePixelRatio || 1, dw = Math.round(VW * dpr), dh = Math.round(VH * dpr), s = Math.max(1, Math.round(dh / lines)), w = Math.ceil(dw / s), h = Math.ceil(dh / s);
   px.resize(w, h); const v = $('view'); v.style.width = w * s / dpr + 'px'; v.style.height = h * s / dpr + 'px';
-  const hd = touch ? Math.min(2, dpr) : dpr; hud.width = Math.round(VW * hd); hud.height = Math.round(VH * hd); for (const e of [hud, $('menu'), $('tip')]) { e.style.width = VW + 'px'; e.style.height = VH + 'px'; }
-  for (const e of [v, hud, $('menu'), $('tip')]) e.style.transform = turned ? `translateX(${sw()}px) rotate(90deg)` : '';
+  const hd = touch ? Math.min(2, dpr) : dpr; hud.width = Math.round(VW * hd); hud.height = Math.round(VH * hd); for (const e of [hud, $('menu'), $('tip'), $('door')]) { e.style.width = VW + 'px'; e.style.height = VH + 'px'; }
+  for (const e of [v, hud, $('menu'), $('tip'), $('door')]) e.style.transform = turned ? `translateX(${sw()}px) rotate(90deg)` : '';
   const side = touch ? (turned ? Math.max(inset('t'), inset('b')) : Math.max(inset('l'), inset('r'))) * hd : 0, k = touch ? Math.min(hud.height / 360, (hud.width - side * 2) / 640) : Math.max(1, hud.height / 400); IN = side / k; HW = hud.width / k - IN * 2; HH = hud.height / k; H2.setTransform(k, 0, 0, k, side, 0); H2.imageSmoothingEnabled = false;
   const as = w / h; vfov = clamp(2 * Math.atan(Math.tan(S.fov * Math.PI / 360) / as) * 180 / Math.PI, 40, 85); cam.aspect = as;
 }
 load(L1); addEventListener('resize', resize); resize();
-function frame(dt) { if (sizeKey() !== size0) resize(); if (going && going.n > 1) { const l = going.l; going = null; load(l); play(l.story, () => begin()); } if (!paused) step(dt); listen(); flash = Math.max(0, flash - dt * 3); px.post.uniforms.flash.value = flash; px.render(scene, cam); drawHud(HW, HH); }
+function frame(dt) { if (sizeKey() !== size0) resize(); if (going && going.n > 1) { const { l, then } = going; going = null; load(l); if (then) then(); else play(l.story, () => begin()); } if (!paused) step(dt); listen(); flash = Math.max(0, flash - dt * 3); px.post.uniforms.flash.value = flash; px.render(scene, cam); drawHud(HW, HH); }
 let pt = performance.now(); let slow = 0, odd = 0;
 function loop(n) {
   if (touch) { if (live()) { slow = n - pt > 36 ? slow + 1 : Math.max(0, slow - .5); if (slow > 50 && lines > 240) { slow = 0; lines = Math.round(lines * .78); resize(); } } px.r.shadowMap.autoUpdate = !!(odd ^= 1); } else px.r.shadowMap.autoUpdate = true; // 手機跑不動就自動降解析度;影子隔一格更新
