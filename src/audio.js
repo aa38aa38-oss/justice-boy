@@ -1,11 +1,11 @@
 // 聲音:背景音樂(無縫循環)、路上的手機外放聲(有方向、有遠近)、音效總線
-const MUSIC = { main: [8.219, 123.419], boss: [27.4655, 109.7505] }; // 循環起訖(秒)
+const MUSIC = { main: [.14, 175.32], boss: [58.3578, 154.3577], train: [.04, 172.84] }; // 循環起訖(秒)
 const CLIPS = { video: ['fruit', 'cat', 'alpaca', 'turtle'], call: ['call'], song: ['song'], game: ['game'], beat: ['beat'] };
 const GAP = { video: .3, call: 1.6, song: .5, game: .05, beat: 0 };
 
 export function makeAudio(S) {
   let AC, bus, musicBus, sfxBus, phoneBus, tone, now = null, want = '', last = 0; const raw = {}, buf = {}, live = new Map(), order = {};
-  const low = matchMedia('(pointer:coarse)').matches, url = (n) => `audio/${n}.mp3`;
+  const low = matchMedia('(pointer:coarse)').matches, url = (n) => `audio/${n}.mp3?v=2`;
   const grab = (n) => raw[n] = raw[n] || fetch(url(n)).then(r => { if (!r.ok) throw Error(n); return r.arrayBuffer(); }).catch(() => { raw[n] = null; });
   // 手機用較低取樣率解碼,省一半記憶體
   function get(n) { if (buf[n] !== undefined) return buf[n]; buf[n] = null; (async () => { const a = await grab(n); if (!a) { setTimeout(() => { delete buf[n]; }, 5000); return; } const C = low ? new OfflineAudioContext(1, 1, 24000) : AC; C.decodeAudioData(a, (b) => { buf[n] = b; raw[n] = null; }, () => {}); })(); return null; }
@@ -29,9 +29,9 @@ export function makeAudio(S) {
       if (want !== q.song) want = q.song;
       if ((!now || now.name !== want) && get(want)) {
         if (now) { const o = now; o.g.gain.setTargetAtTime(0, t, .25); o.s.stop(t + 1.6); }
-        const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf[want]; s.loop = true; [s.loopStart, s.loopEnd] = MUSIC[want]; s.connect(g).connect(musicBus); s.start(t, want === 'main' ? 4 : 0); now = { name: want, s, g };
+        const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf[want]; s.loop = true; [s.loopStart, s.loopEnd] = MUSIC[want]; s.connect(g).connect(musicBus); s.start(t); now = { name: want, s, g };
       }
-      if (want === 'main' && now) get('boss');
+      if (now && q.soon) get(q.soon); // 先把下一首載好
       // 手機聲
       const hear = new Set(); let near = 0;
       if (q.phones) for (const p of q.list) {

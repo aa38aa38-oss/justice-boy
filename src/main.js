@@ -9,6 +9,7 @@ import { makeAudio } from './audio.js';
 import L1 from './level1.js';
 import L2 from './level2.js';
 import L3 from './level3.js';
+import RAIL from './rail.js';
 import facesURL from './img/hero_faces.png';
 import heroURL from './img/hero_title.png';
 
@@ -23,13 +24,15 @@ const hemi = new THREE.HemisphereLight(0xe69bea, 0x6a48a8, 2.1); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xffd0a4, 2.75); sun.castShadow = true; sun.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 110 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .03; scene.add(sun, sun.target);
 // ---------- 關卡:第一次進入才蓋場景,之後切換顯示 ----------
-const LEVELS = [L1, L2, L3], gun = makeWeapon(); let L, world, people = [], boss, B, fin = 0, reel = null;
+const LEVELS = [L1, L2, L3], ALL = [...LEVELS, RAIL], gun = makeWeapon(); let L, world, people = [], boss, B, fin = 0, reel = null, kept = null; // kept:搭高鐵前的成績,下車再一起結算
+L2.next = RAIL; RAIL.from = L2;
 // 一關可以有兩位頭目:fin=1 是最後的大頭目
 function setBoss(f) { fin = f; B = f ? L.final : L; boss = f ? L.boss2 : L.boss; }
 const isOpen = (x, z, r) => world.isOpen(x, z, r);
 function load(l) {
-  if (!l.w) { const g = new THREE.Group(); scene.add(g); l.w = Object.assign(l.build(g), { g }); l.people = l.cast.map(o => new Person(g, o)); l.boss = new l.Boss(g); if (l.final) l.boss2 = new l.final.Boss(g, LEVELS.map(q => q.cast)); l.pics = {}; for (const q of [...l.story, ...(l.final?.reel || []), ...(l.ending || [])]) l.pics[q[0]] = pic(q[0]); for (const p of l.people) if (p.o.path && p.o.q) p.o.crowd = l.people.filter(c => c.o.q === p.o.q && !c.o.path); }
-  for (const o of LEVELS) if (o.w) o.w.g.visible = o === l; L = l; world = l.w; people = l.people; setBoss(0);
+  if (!l.w) { const g = new THREE.Group(); scene.add(g); l.w = Object.assign(l.build(g, l.cast), { g }); l.people = l.cast.map(o => new Person(g, o)); l.boss = new l.Boss(g); if (l.final) l.boss2 = new l.final.Boss(g, LEVELS.map(q => q.cast)); l.pics = {}; for (const q of [...l.story, ...(l.final?.reel || []), ...(l.ending || [])]) l.pics[q[0]] = pic(q[0]); for (const p of l.people) if (p.o.by) p.o.victim = { get bad() { return l.people.find(c => c.o.id === p.o.by).state === 'idle'; } }; for (const p of l.people) if (p.o.path && p.o.q) p.o.crowd = l.people.filter(c => c.o.q === p.o.q && !c.o.path); }
+  for (const o of ALL) if (o.w) o.w.g.visible = o === l; L = l; world = l.w; people = l.people; setBoss(0);
+  { const use = new Set(people.map(p => p.tex)); for (const o of ALL) if (o.w && o !== l) for (const p of o.people) if (!use.has(p.tex)) p.tex.dispose(); } // 別關的人物圖先從顯示卡記憶體放掉,回去時會自動再載入
   const e = l.env; scene.fog.color.set(e.fog[0]); scene.fog.near = e.fog[1]; scene.fog.far = e.fog[2]; hemi.color.set(e.hemi[0]); hemi.groundColor.set(e.hemi[1]); hemi.intensity = e.hemi[2]; sun.color.set(e.sun[0]); sun.intensity = e.sun[1]; sky.material.uniforms.tint.value.set(...e.sky); gun.light(e.gun);
   for (const b of junks) b.visible = false; for (const [k, x, z] of l.junk) { const b = litter(k); b.position.set(x, .03, z); b.rotation.set(0, x * 9, Math.PI / 2); b.userData.v = null; b.visible = true; } for (const q of puddles) q.visible = false;
 }
@@ -147,7 +150,7 @@ function listen() {
   const list = [], c = Math.cos(yaw), s = Math.sin(yaw), put = (key, kind, x, y, z, v) => { const a = x - pos.x, b = z - pos.z; if (a * a + b * b < 600) list.push({ key, kind, x: a * c - b * s, y, z: a * s + b * c, v }); };
   if (phase === 'boss') for (const p of boss.gang || []) if (p.o.noise && p.state === 'idle') put(p, p.o.noise[2], p.pos.x, -.3, p.pos.z, .8);
   if (phase === 'play') { for (const p of people) if (p.o.noise && (p.state === 'idle' || p.state === 'walk')) put(p, p.o.noise[2], p.pos.x, -.3, p.pos.z, 1); for (const r of L.radio || []) put(r, r[2], r[0], 0, r[1], r[3]); }
-  sound.update({ song: phase === 'boss' ? 'boss' : 'main', vol: VOL[phase] * (dlg ? .6 : 1) * (paused ? .5 : 1), dull: paused || phase === 'fail', phones: !paused, hush: !!dlg, list });
+  sound.update({ song: phase === 'boss' ? 'boss' : started && L.song || 'main', soon: L.next && phase === 'boss' ? L.next.song : 'boss', vol: VOL[phase] * (dlg ? .6 : 1) * (paused ? .5 : 1), dull: paused || phase === 'fail', phones: !paused, hush: !!dlg, list });
 }
 // 流程:title → story → talk → play → talk → boss → talk → result(或 fail)
 let phase = 'title', phT = 0, gateOpen = false, caught = 0, introT = 0, bossTry = false, dlg = null, card = null, idleT = 0, won = null, tip = 0, going = null, cheat = false;
@@ -166,12 +169,14 @@ const best = (l) => SAVE['l' + l.no], newest = () => LEVELS.find(l => !best(l)) 
 function endTalk() { const d = dlg.done; dlg = null; if (d) d(); }
 function skip() { if (phase === 'story') reel.done(); else if (dlg) endTalk(); }
 function begin(again) { // 從頭開始這一關
-  cheat = false;
-  Object.assign(stat, { ok: 0, bad: 0, hurt: 0, time: 0, retry: 0 }); score = shown = caught = 0; justice = 60; gateOpen = bossTry = false; introT = again ? 0 : 7; idleT = 0; won = null; mode = 'heavy'; hurtT = 0;
+  if (!L.from) { cheat = false; kept = null; }
+  Object.assign(stat, { ok: 0, bad: 0, hurt: 0, time: 0, retry: 0 }); score = shown = caught = 0; if (kept) { Object.assign(stat, kept.stat); score = shown = kept.score; } justice = 60; gateOpen = bossTry = false; introT = again ? 0 : 7; idleT = 0; won = null; mode = 'heavy'; hurtT = 0;
   pos.set(L.spawn[0], 0, L.spawn[1]); vel.set(0, 0, 0); yaw = 0; pitch = .02; clean(); card = null; for (const k in seen) delete seen[k]; for (const p of people) { p.si = 0; p.reset(); } L.boss2?.hide(); L.boss2?.fresh(); setBoss(0); boss.hide(); to('play'); if (again) say('重新巡邏!', '#ffd04a');
 }
 function clean() { pops.length = clouds.length = 0; for (const q of [...tossed, ...rings, ...waves]) q.visible = false; }
-function retry() { tip++; if (!bossTry) return begin(true); stat.retry++; justice = 60; hurtT = 0; clean(); startBoss(true); }
+const replay = () => L.from ? travel(L.from, () => begin(true)) : begin(true); // 高鐵算在第二關裡,再玩一次從夜市開始
+function board() { kept = { stat: { ...stat }, score }; travel(L.next, () => play(L.story, () => begin())); }
+function retry() { tip++; if (kept) kept.stat.retry++; if (!bossTry) return begin(true); stat.retry++; justice = 60; hurtT = 0; clean(); startBoss(true); }
 function startBoss(again) { bossTry = true; for (const p of people) if (p.state === 'rage') { p.state = 'run'; p.st = 0; } pos.set(L.bossAt[0], 0, L.bossAt[1]); yaw = 0; pitch = .02; vel.set(0, 0, 0); boss.enter(); justice = Math.max(80, justice); card = null; to('boss'); const go = () => { boss.fight(); say(`${B.bossName} 登場!`, '#ff8a4a'); snd('rage'); }; if (again) go(); else talk(B.meet, go); }
 function flow(dt) {
   phT += dt; if (dlg) dlg.t += dt; if (!live()) return; stat.time += dt; idleT += dt;
@@ -179,14 +184,17 @@ function flow(dt) {
   if (phase === 'play') {
     introT -= dt;
     // 第一次靠近某種違規:跳分辨小卡
-    if (!card) for (const p of people) if (p.alive && introT <= 0 && p.o.type && !seen[p.o.type] && p.dist < 9.5) { V1.copy(p.pos).setY(1.2).project(cam); if (V1.z < 1 && Math.abs(V1.x) < .8) { seen[p.o.type] = 1; card = { k: p.o.type, t: 6 }; snd('swap', .6); break; } }
-    if (caught >= L.quota && !gateOpen) { gateOpen = true; talk(L.gateTalk, () => say(L.gateGo, '#ffd04a')); }
+    if (!card) for (const p of people) if (p.alive && introT <= 0 && p.o.type && !seen[p.o.type] && p.dist < (L.from ? 5 : 9.5)) { V1.copy(p.pos).setY(1.2).project(cam); if (V1.z < 1 && Math.abs(V1.x) < .8) { seen[p.o.type] = 1; card = { k: p.o.type, t: 6 }; snd('swap', .6); break; } }
+    if (L.from) { if (caught >= L.quota && !gateOpen && !people.some(p => ['rage', 'fly', 'up', 'cry'].includes(p.state))) { gateOpen = true; talk(L.down, () => play(L.ending, () => finish()())); } }
+    else if (caught >= L.quota && !gateOpen) { gateOpen = true; talk(L.gateTalk, () => say(L.gateGo, '#ffd04a')); }
     if (gateOpen && pos.z < L.enter) startBoss();
   }
   if (card && (card.t -= dt) < 0) card = null;
-  if (phase === 'boss' && boss.state === 'cry' && boss.st > 1.9) { const g = grade(stat); won = { ...g, ...stat, score: score + g.p * 5 };
-    const end = () => { to('result'); snd('good'); const id = 'l' + L.no; if (!cheat && (!SAVE[id] || won.score > SAVE[id].score)) { SAVE[id] = { g: won.g, score: won.score }; try { localStorage.setItem('justice-save', JSON.stringify(SAVE)); } catch {} } };
+  if (phase === 'boss' && boss.state === 'cry' && boss.st > 1.9) { if (L.next) return talk(B.down, board); const end = finish();
     if (!fin && L.final) talk(L.down, () => play(L.final.reel, () => { L.boss.hide(); setBoss(1); startBoss(); })); else talk(B.down, () => L.ending ? play(L.ending, end) : end()); }
+}
+function finish() { const g = grade(stat); won = { ...g, ...stat, score: score + g.p * 5 };
+    return () => { to('result'); snd('good'); const id = 'l' + L.no; if (!cheat && (!SAVE[id] || won.score > SAVE[id].score)) { SAVE[id] = { g: won.g, score: won.score }; try { localStorage.setItem('justice-save', JSON.stringify(SAVE)); } catch {} } };
 }
 function grade(s) {
   const acc = s.ok + s.bad ? s.ok / (s.ok + s.bad) : 1, p = Math.max(0, Math.round(100 - s.bad * 12 - s.hurt * (L.final ? 1.5 : 3) - Math.max(0, s.time - (L.par || 260)) / 12 - s.retry * 10));
@@ -194,7 +202,7 @@ function grade(s) {
 }
 const setMood = (m, t) => { mood = m; moodT = t; };
 const swap = () => { mode = mode === 'heavy' ? 'stream' : 'heavy'; gun.swap(); snd('swap'); };
-addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) swap(); if (e.code === 'KeyO' && started && phase !== 'story' && phase !== 'load' && !e.repeat) { if (document.pointerLockElement) document.exitPointerLock(); else pause(!paused); } if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyM' && !e.repeat) { sound.mute = !sound.mute; if (started) say(sound.mute ? '靜音' : '聲音打開了', '#8fe6ff'); } if (e.code === 'KeyF' && !e.repeat) fullPref(!isFull()); if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock(); if (started && !paused && !e.repeat && !live()) { if (e.code === 'Space' || e.code === 'Enter') next(); if (e.code === 'KeyX') skip(); } if (phase === 'result' && !e.repeat && phT > 1.4) { if (e.code === 'KeyR') begin(true); if (e.code === 'KeyT') home(); } if (!started && !going && !e.repeat) { const l = LEVELS[+e.code.slice(5) - 1]; if (/^Digit/.test(e.code) && l) enter(l); if (e.code === 'Enter') enter(newest()); } key[e.code] = 1; }); addEventListener('keyup', (e) => { key[e.code] = 0; });
+addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) swap(); if (e.code === 'KeyO' && started && phase !== 'story' && phase !== 'load' && !e.repeat) { if (document.pointerLockElement) document.exitPointerLock(); else pause(!paused); } if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyM' && !e.repeat) { sound.mute = !sound.mute; if (started) say(sound.mute ? '靜音' : '聲音打開了', '#8fe6ff'); } if (e.code === 'KeyF' && !e.repeat) fullPref(!isFull()); if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock(); if (started && !paused && !e.repeat && !live()) { if (e.code === 'Space' || e.code === 'Enter') next(); if (e.code === 'KeyX') skip(); } if (phase === 'result' && !e.repeat && phT > 1.4) { if (e.code === 'KeyR') replay(); if (e.code === 'KeyT') home(); } if (!started && !going && !e.repeat) { const l = LEVELS[+e.code.slice(5) - 1]; if (/^Digit/.test(e.code) && l) enter(l); if (e.code === 'Enter') enter(newest()); } key[e.code] = 1; }); addEventListener('keyup', (e) => { key[e.code] = 0; });
 addEventListener('blur', () => { for (const k in key) key[k] = 0; fire = aiming = false; });
 // 全螢幕:iPhone 的瀏覽器不支援,要從主畫面開
 const root = document.documentElement, canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen) && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled) !== false, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches;
@@ -232,7 +240,7 @@ const pad = makeTouch(hud, {
   look(dx, dy) { turn(dx * VH / HH, dy * VH / HH, .0058); },
   tap(p) {
     audio(); if (paused) return; if (!started) return menuTap(p);
-    if (phase === 'result') { const n = LEVELS[L.no], i = ends(HW, HH).findIndex(q => inBox(p, q)); if (phT < 1.4 || i < 0) return; if (i === 1) begin(true); else if (i === 0) n ? travel(n) : vote(); else home(); return; }
+    if (phase === 'result') { const n = LEVELS[L.no], i = ends(HW, HH).findIndex(q => inBox(p, q)); if (phT < 1.4 || i < 0) return; if (i === 1) replay(); else if (i === 0) n ? travel(n) : vote(); else home(); return; }
     if ((phase === 'story' || dlg) && inBox(p, skipBox(16))) return skip(); next();
   },
 });
@@ -250,8 +258,9 @@ const door = makeDoor({
   closed() { if (started) pause(true); },
   jump(i, last, k) {
     pause(false); dlg = null; started = true; audio(); lock(); const back = () => { home(); door.show(); };
-    travel(LEVELS[i], () => {
+    travel(i === 'rail' ? RAIL : LEVELS[i], () => {
       if (k === 'story') return play(L.story, back); if (k === 'reel') return play(L.final.reel, back); if (k === 'ending') return play(L.ending, back);
+      if (L.from) { kept = null; cheat = true; begin(); if (k === 'down') talk(L.down, back); return; }
       begin(); if (k === 'start') return; cheat = true; introT = 0;
       if (k === 'gate' || k === 'gateTalk') { caught = L.quota; gateOpen = true; pos.set(0, 0, L.gate + 2); if (k === 'gateTalk') talk(L.gateTalk, back); return; }
       setBoss(last ? 1 : 0); if (k === 'boss') return startBoss(true);
@@ -304,13 +313,20 @@ function bossHit(q, dir) {
   if (a === 'hit' || a === 'down') { snd('hit'); freeze = .08; shake = .7; flash = .05; score += 50; justice = Math.min(100, justice + 3); setMood('smug', 1.6); } if (a === 'down') { score += 500; freeze = .35; snd('good'); snd('cry'); for (const o of tossed) o.visible = false; for (const o of rings) o.visible = false; clouds.length = pops.length = 0; setMood('smug', 9); say(`${B.bossName} 倒下了!`, '#8dff9a'); }
 }
 shots.m.castShadow = false;
-function shotStep(q) {
+// 車廂裡人擠人:用這一格飛過的線段找最先碰到的人,才不會打到隔壁
+function seatHit(q, dt) {
+  const bx = q.x.x, bz = q.x.z, vx = q.v.x * dt, vz = q.v.z * dt, l = vx * vx + vz * vz || 1; let hit = null, at = 2;
+  for (const p of people) if (p.alive) { const k = clamp(1 - ((bx - p.pos.x) * vx + (bz - p.pos.z) * vz) / l, 0, 1), u = 1 - k, y = q.x.y - q.v.y * dt * u; if (Math.hypot(bx - vx * u - p.pos.x, bz - vz * u - p.pos.z) < (p.sat ? .3 : .45) && y > 0 && y < (p.sat ? 1.5 : 1.95) && k < at) { at = k; hit = p; } }
+  return hit;
+}
+function shotStep(q, dt) {
   const dir = V1.copy(q.v).setY(0).normalize();
   for (const o of tossed) if (o.visible && o.position.distanceTo(q.x) < (q.kind === 1 ? .6 : .35)) { o.visible = false; q.life = 0; fx.burst(q.x, 14, 2.5, dir); say('擊落!', '#8fe6ff'); return; }
   for (const p of boss.gang || []) if (p.state === 'idle' && Math.hypot(q.x.x - p.pos.x, q.x.z - p.pos.z) < (q.kind === 1 ? .6 : .45) && q.x.y > 0 && q.x.y < 2.1) { gangHit(p, dir.clone(), q.kind); q.life = 0; return; }
   if (boss.parts) for (const o of boss.parts) if (o.hp > 0 && boss.alive && Math.hypot(q.x.x - o.pos.x, q.x.z - o.pos.z) < o.r + (q.kind === 1 ? .25 : .1) && q.x.y < o.h && q.x.y > 0) { fx.burst(q.x, q.kind === 1 ? 40 : 4, q.kind === 1 ? 5 : 2.4, { x: -dir.x, z: -dir.z }); if (q.kind === 1) snd('hit', .7); boss.struck(o, q.kind, fx); q.life = 0; return; }
   if (boss.alive && boss.root.visible && Math.hypot(q.x.x - boss.pos.x, q.x.z - boss.pos.z) < (q.kind === 1 ? .8 : .7) && q.x.y > 0 && q.x.y < 2.4) { bossHit(q, dir.clone()); q.life = 0; return; }
-  if (phase !== 'boss') for (const p of people) if (p.alive && Math.hypot(q.x.x - p.pos.x, q.x.z - p.pos.z) < (q.kind === 1 ? .55 : .42) && q.x.y > 0 && q.x.y < 1.95) { judge(p, dir.clone(), q.kind); q.life = 0; return; }
+  if (L.from) { const p = seatHit(q, dt); if (p) { judge(p, dir.clone(), q.kind); q.life = 0; return; } }
+  else if (phase !== 'boss') for (const p of people) if (p.alive && Math.hypot(q.x.x - p.pos.x, q.x.z - p.pos.z) < (q.kind === 1 ? .55 : .42) && q.x.y > 0 && q.x.y < 1.95) { judge(p, dir.clone(), q.kind); q.life = 0; return; }
   if (q.x.y < .05 || !isOpen(q.x.x, q.x.z) || q.x.y < 1.6 && blocked(q.x.x, q.x.z, .05, q.x.y)) { q.life = 0; fx.burst(q.x, q.kind === 1 ? 40 : 2, q.kind === 1 ? 4.5 : 1.8, { x: -dir.x, z: -dir.z }); if (q.kind === 1 && q.x.y < .3) puddle(q.x.x, q.x.z, .8); }
 }
 function blocked(x, z, r, y = 0) { for (const c of world.col) if (y < (c[4] || 9) && x > c[0] - r && x < c[1] + r && z > c[2] - r && z < c[3] + r) return true; const w = phase === 'boss' && boss.wall; if (w && x > w[0] - r && x < w[1] + r && z > w[2] - r && z < w[3] + r) return true; if (phase === 'boss' && boss.parts && !boss.ghost) for (const o of boss.parts) if (o.hp > 0 && Math.hypot(x - o.pos.x, z - o.pos.z) < .6 + r) return true; return false; }
@@ -397,7 +413,7 @@ function mission(W, H, cx) {
   else { T('制裁違規', 18, 40, 16, '#ffffff'); T(`${caught}/${L.quota}`, 156, 40, 18, '#8dff9a', 1); for (let i = 0; i < L.quota; i++) R(i < caught ? '#58d878' : '#30386e', 18 + i * 139 / L.quota, 54, 139 / L.quota - 3, 7); }
   if (introT > 0 && phase === 'play') { // 開場只講三件事:打誰、別打誰、怎麼打
     const w = 372, k = Math.min(1, (7 - introT) * 4, introT * 4), x = cx - w / 2 | 0, y = Math.max(H * .2, touch ? 98 : 0) - (1 - k) * 190 | 0; panel(x, y, w, 88); T(L.goal, cx, y + 23, 19, '#ffd04a', .5); T(L.careful, cx, y + 46, 14, '#ffffff', .5); T('左鍵噴水   右鍵看清楚   Q 換水砲', cx, y + 68, 14, '#8fe6ff', .5); }
-  else if (!gateOpen) { let b = null; for (const p of people) if (p.o.bad && p.alive && p.state !== 'rage' && (!b || p.dist < b.dist)) b = p; if (b && b.dist > 11) T(`${aimTo(b.pos.x, b.pos.z)} ${L.sniff} ${b.dist | 0}m`, 14, 82, 14, '#e6d8ff'); }
+  else if (!gateOpen) { let b = null; for (const p of people) if (p.o.bad && p.alive && p.state !== 'rage' && (!b || p.dist < b.dist)) b = p; if (b && b.dist > (L.from ? 3.5 : 11)) T(`${aimTo(b.pos.x, b.pos.z)} ${L.sniff} ${b.dist | 0}m`, 14, 82, 14, '#e6d8ff'); }
   if (card) { const c = L.cards[card.k], k = Math.min(1, (6 - card.t) * 5, card.t * 5), a = txt(c.ok, 14, '#ffffff'), b = txt(c.no, 14, '#ffffff'), w = Math.max(a.width, b.width, 130) + 36, x = W - (w + 8) * k | 0, y = 92; panel(x, y, w, 76); T(c.t, x + 12, y + 17, 16, '#ffd04a'); T('○', x + 10, y + 38, 14, '#8dff9a'); H2.drawImage(a, x + 26, y + 38 - a.height / 2 | 0); T('×', x + 10, y + 58, 15, '#ff8a8a'); H2.drawImage(b, x + 26, y + 58 - b.height / 2 | 0); }
 }
 const type = (s, t, v) => { s = kb(s); const n = t * v | 0; return s.slice(0, n).split('\n'); };
@@ -468,4 +484,4 @@ function loop(n) {
   if (touch) { if (live()) { slow = n - pt > 36 ? slow + 1 : Math.max(0, slow - .5); if (slow > 50 && lines > 240) { slow = 0; lines = Math.round(lines * .78); resize(); } } px.r.shadowMap.autoUpdate = !!(odd ^= 1); } else px.r.shadowMap.autoUpdate = true; // 手機跑不動就自動降解析度;影子隔一格更新
   const dt = Math.min(.05, (n - pt) / 1000); pt = n; if (!window.__pause) frame(dt); requestAnimationFrame(loop); } requestAnimationFrame(loop);
 // 開發檢查用
-window.__g = { sound, scene, cam, px, gun, frame, key, LEVELS, load, get people() { return people; }, get boss() { return boss; }, get L() { return L; }, face(x, z, h = 1.1) { yaw = Math.atan2(-(x - pos.x), -(z - pos.z)); pitch = Math.atan2(h - 1.58, Math.hypot(x - pos.x, z - pos.z)); }, view(x, z, y = 0, p = 0) { pos.set(x, 0, z); yaw = y; pitch = p; }, start(n = 1) { started = true; travel(LEVELS[n - 1]); }, next, skip, begin, stat, pos, tossed, clouds, rings, startBoss, set(o) { if ('caught' in o) caught = o.caught; if ('justice' in o) justice = o.justice; if ('intro' in o) introT = o.intro; if ('mode' in o) mode = o.mode; }, fire(v) { fire = v; }, swap, pad, setBoss, get fin() { return fin; }, get hw() { return [HW, HH, VW, VH, turned, lines]; }, aim(v) { aiming = v; }, get s() { return { lv: L.no, phase, dlg: dlg && dlg.i, caught, gateOpen, card: card && card.k, score, justice, mode, py, calls: px.r.info.render.calls, tris: px.r.info.render.triangles, w: px.w, h: px.h }; } };
+window.__g = { sound, scene, cam, px, gun, frame, key, LEVELS, load, get people() { return people; }, get boss() { return boss; }, get L() { return L; }, face(x, z, h = 1.1) { yaw = Math.atan2(-(x - pos.x), -(z - pos.z)); pitch = Math.atan2(h - 1.58, Math.hypot(x - pos.x, z - pos.z)); }, view(x, z, y = 0, p = 0) { pos.set(x, 0, z); yaw = y; pitch = p; }, start(n = 1) { started = true; travel(n === 'rail' ? RAIL : LEVELS[n - 1]); }, next, skip, begin, stat, pos, tossed, clouds, rings, startBoss, set(o) { if ('caught' in o) caught = o.caught; if ('justice' in o) justice = o.justice; if ('intro' in o) introT = o.intro; if ('mode' in o) mode = o.mode; }, fire(v) { fire = v; }, swap, pad, setBoss, get fin() { return fin; }, get hw() { return [HW, HH, VW, VH, turned, lines]; }, aim(v) { aiming = v; }, get s() { return { lv: L.no, phase, dlg: dlg && dlg.i, caught, gateOpen, card: card && card.k, score, justice, mode, py, calls: px.r.info.render.calls, tris: px.r.info.render.triangles, w: px.w, h: px.h }; } };

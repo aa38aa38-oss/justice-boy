@@ -1,6 +1,7 @@
 // 路人:Gemini 繪製的立繪紙片,永遠面向玩家;會閒聊、走動、被打飛、跪哭、發火還手
 import * as THREE from 'three';
 import { tag, newId } from './geo.js';
+import { tilt } from './train.js';
 
 const CELL = 288, FOOT = 14, TALL = 236, SUN = Math.atan2(-17, 24); // 與 tools/sprites.py 相同
 export const IDLE = 0, WALK = 1, BACK = 2, FLY = 3, CRY = 4, RAGE = 5;
@@ -31,21 +32,25 @@ export class Person {
   reset() {
     const o = this.o, [x, z] = this.spot(); this.root.position.set(x, 0, z); this.root.visible = true; this.drop = 2 + Math.random() * 3; this.state = o.walk ? 'walk' : 'idle';
     this.soak = 0; this.st = 0; this.dirZ = o.walk ? (o.walk[1] > o.z ? 1 : -1) : 0; this.said = ''; this.sayT = 0; this.angry = false; this.stare = 0; this.slow = 0; this.cd = 0; this.stuck = 0; this.judged = false;
-    if (o.path) { this.pi = 0; this.wait = o.path[0][2] * (.3 + Math.random()); this.state = 'idle'; } this.shove = 0; this.nz = Math.random() * 3;
+    if (o.path) { this.pi = 0; this.wait = o.path[0][2] * (.3 + Math.random()); this.state = 'idle'; } this.shove = 0; this.nz = Math.random() * 3; if (o.tilt) tilt[o.tilt] = -.95;
   }
   spot() { if (this.o.path) return this.o.path[0]; const a = this.o.spots; return a && this.si ? a[(this.si - 1) % a.length] : [this.o.x, this.o.z]; }
   get pos() { return this.root.position; }
   get alive() { return this.state === 'idle' || this.state === 'walk' || this.state === 'rage'; }
   get need() { return this.state === 'rage' ? 18 : 9; }
   get cutting() { const p = this.o.path; return !!(p && this.o.bad && (this.state === 'idle' || this.state === 'walk') && (p[this.pi][3] === 'cut' || p[this.pi][5])); }
-  get headY() { return this.state === 'cry' ? this.H * .68 : this.H; }
+  get headY() { return this.sat ? 1.36 : this.state === 'cry' ? this.H * .68 : this.H; }
   // 同一個人不會連續講同一句
   say(kind, t = 3) { const a = this.o.lines[kind]; if (!a) return; let i = Math.random() * a.length | 0; if (a.length > 1 && i === this.last[kind]) i = (i + 1) % a.length; this.last[kind] = i; this.said = a[i]; this.sayT = t; }
 
-  hit(dx, dz, power, angry) { this.state = 'fly'; this.st = 0; this.soak = 0; this.angry = angry; this.vel.set(dx * power * (angry ? .6 : 1), angry ? 1.8 : 2.8, dz * power * (angry ? .6 : 1)); this.said = ''; this.sayT = 0; }
+  hit(dx, dz, power, angry) { this.state = 'fly'; this.st = 0; this.soak = 0; this.angry = angry; if (this.o.tilt) tilt[this.o.tilt] = 0; this.sx = this.pos.x; this.vel.set(dx * power * (angry ? .6 : 1), angry ? 1.8 : 2.8, dz * power * (angry ? .6 : 1)); this.said = ''; this.sayT = 0; }
   rage() { this.state = 'rage'; this.st = 0; this.soak = 0; this.cd = .9; this.say('rage', 2.6); }
 
-  face(eye) { V.subVectors(eye, this.pos).setY(0); this.dist = V.length(); V.divideScalar(this.dist || 1); this.yaw = Math.atan2(V.x, V.z); this.vx = V.x; this.vz = V.z; this.rx = Math.cos(this.yaw); this.rz = -Math.sin(this.yaw); this.mesh.rotation.set(0, this.yaw, 0); this.mesh.position.y = 0; this.mesh.scale.set(1, 1, 1); }
+  // 高鐵乘客:坐在椅子上、被打到走道、反省完坐回去坐好(good)
+  get sat() { return this.o.seat && (this.state === 'idle' || this.state === 'good'); }
+  sit(s) { const o = this.o; this.pos.set(o.x, 0, o.z); this.state = s; this.st = 0; this.soak = 0; this.said = ''; this.talk = 3 + Math.random() * 9; }
+  poof(fx) { const p = this.pos; for (let i = 0; i < 12; i++) fx.smoke(V.set(p.x + (Math.random() - .5) * .6, Math.random() * 1.5, p.z), 1.6); }
+  face(eye) { V.subVectors(eye, this.pos).setY(0); this.dist = V.length(); V.divideScalar(this.dist || 1); this.yaw = Math.atan2(V.x, V.z); if (this.sat) { this.yaw = clamp(this.yaw, -.35, .35); V.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); } this.vx = V.x; this.vz = V.z; this.rx = Math.cos(this.yaw); this.rz = -Math.sin(this.yaw); this.mesh.rotation.set(0, this.yaw, 0); this.mesh.position.y = 0; this.mesh.scale.set(1, 1, 1); if (this.sat) { this.mesh.rotation.x = this.o.tilt && this.state === 'idle' ? -.5 : -.2; this.mesh.scale.setScalar(.92); } }
   at(px, py) { const k = (px - CELL / 2) * this.m; return W.set(this.pos.x + this.rx * k + this.vx * .03, this.pos.y + (CELL - FOOT - py) * this.m, this.pos.z + this.rz * k + this.vz * .03); }
   // 在可走區域內移動;street 讓原本在馬路上的人不會摔進機車堆
   slide(dx, dz, fx) { const p = this.pos, lim = fx.lane && Math.abs(this.o.x) < 3.95 && Math.abs(p.x) < 3.95 && p.z > -74 ? 3.9 : 99, x = clamp(p.x + dx, -lim, lim), z = p.z + dz; if (fx.open(x, p.z, .35)) p.x = x; if (fx.open(p.x, z, .35)) p.z = z; }
@@ -62,7 +67,8 @@ export class Person {
     } else if (this.state === 'walk') {
       pos.z += this.dirZ * 1.15 * dt; const [a, b] = o.walk; if (pos.z > Math.max(a, b)) this.dirZ = -1; if (pos.z < Math.min(a, b)) this.dirZ = 1; stride(2.1, this.dirZ);
     }
-    if (this.state === 'idle') { if (o.q && !o.path) { this.shove -= dt; const d = (this.shove > 0 ? .65 : 0) + o.z - pos.z; if (Math.abs(d) > .01) pos.z += d * Math.min(1, dt * 4); if (this.shove > 0) me.rotation.z = Math.sin(t * 22) * .025; } if (o.path && (this.wait -= dt) < 0) { this.pi = (this.pi + 1) % o.path.length; this.state = 'walk'; } if (this.nag && (this.nag -= dt) <= 0) { this.nag = 0; this.say('nag', 2.2); } this.cell(IDLE); me.scale.y = 1 + Math.sin(t * 1.7) * .006; }
+    if (this.state === 'idle') { if (o.q && !o.path) { this.shove -= dt; const d = (this.shove > 0 ? .65 : 0) + o.z - pos.z; if (Math.abs(d) > .01) pos.z += d * Math.min(1, dt * 4); if (this.shove > 0) me.rotation.z = Math.sin(t * 22) * .025; } if (o.path && (this.wait -= dt) < 0) { this.pi = (this.pi + 1) % o.path.length; this.state = 'walk'; } if (this.nag && (this.nag -= dt) <= 0) { this.nag = 0; this.say('nag', 2.2); } if (o.seat) { const calm = o.victim && !o.victim.bad; this.cell(calm ? 2 : t % 3.4 < 2 ? 0 : 1); if (o.noise) me.position.y = Math.abs(Math.sin(t * 9)) * .02; } else { this.cell(IDLE); me.scale.y = 1 + Math.sin(t * 1.7) * .006; } }
+    if (this.state === 'good') { this.cell(2); if ((this.talk -= dt) < 0) { this.talk = 9 + Math.random() * 9; if (dist < 5) this.say('good', 3); } }
     if (this.state === 'idle' || this.state === 'walk') {
       const back = this.f === BACK || this.f === BACK + 5, tip = o.tip;
       if (tip && !back && Math.random() < dt * 8) fx.smoke(at(tip[0], tip[1]), o.faint ? .4 : .75, new THREE.Vector3(rx * (tip[0] < 144 ? -.15 : .15), .45, 0));
@@ -72,13 +78,13 @@ export class Person {
         this.nz -= dt; if (!back && this.nz < 0) { this.nz = .5; if (dist < 30) fx.wave(at(o.noise[0], o.noise[1]), o.noise[3] || .62); }
       }
       if (o.dance) { me.position.y = Math.abs(Math.sin(t * 5)) * .07; me.rotation.z = Math.sin(t * 5) * .06; }
-      if (!(this.shove > 0) && (this.talk -= dt) < 0) { this.talk = 8 + Math.random() * 9; if (dist < 9) this.say('idle', 3); }
+      if (!(this.shove > 0) && (this.talk -= dt) < 0) { this.talk = 8 + Math.random() * 9; if (dist < (o.seat ? 5.5 : 9)) this.say(o.victim && !o.victim.bad ? 'thanks' : 'idle', 3); }
       if (o.touchy) { // 一直盯著他看,他會自己發火
         this.stare = dist < 2.8 ? this.stare + dt : 0; if (this.stare > 1.6 && this.stare - dt <= 1.6) this.say('stare', 2); if (this.stare > 4.2) this.rage();
       }
     }
     if (this.state === 'fly') {
-      this.cell(FLY); pos.y += this.vel.y * dt; this.slide(this.vel.x * dt, this.vel.z * dt, fx); this.vel.y -= 12 * dt; this.vel.x *= 1 - dt * 1.6; this.vel.z *= 1 - dt * 1.6; me.rotation.z = Math.sin(t * 26) * .07;
+      this.cell(FLY); pos.y += this.vel.y * dt; this.slide(this.vel.x * dt, this.vel.z * dt, fx); this.vel.y -= 12 * dt; this.vel.x *= 1 - dt * 1.6; this.vel.z *= 1 - dt * 1.6; if (o.seat) pos.x += (Math.sign(this.sx) * .25 - pos.x) * Math.min(1, dt * 6); me.rotation.z = Math.sin(t * 26) * .07;
       if (pos.y < 0) { pos.y = 0; fx.land(pos); this.st = 0; if (this.angry) { this.state = 'up'; } else { this.state = 'cry'; this.say(this.judged ? 'beat' : 'cry', 5.2); } }
     }
     if (this.state === 'up') { this.cell(this.st < .5 ? CRY : RAGE); me.position.x = 0; me.rotation.z = this.st > .5 ? Math.sin(t * 45) * .03 : 0; if (this.st > 1.1) this.rage(); }
@@ -97,8 +103,9 @@ export class Person {
       this.cell(CRY); this.vel.multiplyScalar(1 - Math.min(1, dt * 7)); this.slide(this.vel.x * dt, this.vel.z * dt, fx);
       const s = Math.sin(t * 13); me.scale.set(1 - s * .012, 1 + s * .028, 1); me.rotation.z = Math.sin(t * 5) * .02;
       if (Math.random() < dt * 36) for (const q of [-1, 1]) { const e = at((o.eye || 144) + q * 9, o.eyeY || 140); fx.tear(e, new THREE.Vector3(rx * q * 1.1 + V.x * .4, 1.5, rz * q * 1.1 + V.z * .4)); }
-      if (this.st > 6.5) { this.state = 'run'; this.st = 0; }
+      if (this.st > (o.seat ? 4.2 : 6.5)) { this.state = 'run'; this.st = 0; }
     }
+    if (this.state === 'run' && o.seat) { this.poof(fx); this.sit(o.bad ? 'good' : 'idle'); this.poof(fx); }
     if (this.state === 'run') { // 往遠離玩家的方向跑;在巷子裡就往巷底跑
       const side = Math.abs(pos.x) > 6.6, d = side ? Math.sign(pos.x) : V.z > 0 ? -1 : 1, nx = pos.x + (side ? d * 5.5 * dt : 0), nz = pos.z + (side ? 0 : d * 5.5 * dt); stride(6, side ? -Math.sign(V.z) || 1 : d, .06);
       const ok = fx.open(nx, nz, .2) && (side || Math.abs(nz + 75) > .5); if (ok) { pos.x = nx; pos.z = nz; }

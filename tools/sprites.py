@@ -9,6 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CELL, FOOT, TALL = 288, 14, 236  # 格子邊長、腳底離格底、站立身高(像素)
 NAMES = ['uncle', 'office', 'punk', 'worker', 'lolli', 'grandma', 'tea', 'phone', 'boss', 'driver', 'chef', 'vape', 'rider', 'grandpa', 'volunteer',
   'boss2', 'sales', 'eater', 'intern', 'tourist', 'gym', 'lady', 'chief', 'squid', 'dogman', 'boss3', 'boss4', 'gamer', 'insure', 'dancer', 'quiet', 'video']
+SEATED = [f'hsr_{n}' for n in 'spread young recline auntie call gossip video karaoke student laptop nurse bento sleepy reader whisper dad'.split()]  # 高鐵乘客:0、1 坐著 2 坐好 3 飛 4 哭 5 站起來生氣
 ALONE = ['eater', 'lady', 'chief']  # 待機格只留人,丟出去的垃圾由遊戲產生
 
 def key(rgb):
@@ -52,16 +53,19 @@ def legs(c, k=.16):  # 下半身左右互換,做出另一隻腳往前的格
     o[np.isin(lab, 1 + np.flatnonzero(size < 60)), 3] = 0   # 清掉拼接留下的碎點
     return o
 
-for n in sys.argv[1:] or NAMES:
+for n in sys.argv[1:] or NAMES + SEATED:
     im = np.asarray(Image.open(f'{ROOT}/art/{n}.jpg').convert('RGB'))
     h, w = im.shape[0] // 2, im.shape[1] // 3
-    cells, s = [], None
+    cells, s = [], None; sit = n in SEATED
+    if sit: b = figure(im[h:, w * 2:])[2]; s = TALL / (b[3] - b[1])
     for i in range(6):
         f, a, b = figure(im[i // 3 * h:(i // 3 + 1) * h, i % 3 * w:(i % 3 + 1) * w], .5 if i == 0 and n in ALONE else .02)
         if s is None: s = TALL / (b[3] - b[1])
         xs = np.where(a[b[1]:b[3]] > .6)[1]; cx = np.median(xs)   # 以身體重心置中
-        cells.append(shrink(f, a, b, s, CELL, CELL, CELL / 2 - (cx - b[0]) * s, CELL - FOOT))
-    k = .105 if n in ('office', 'boss4') else .16; cells += [legs(cells[1], k), legs(cells[2], k)]
+        k = s * (.84 if sit and i < 3 else 1)  # 坐著的圖畫得偏高,縮一點
+        cells.append(shrink(f, a, b, k, CELL, CELL, CELL / 2 - (cx - b[0]) * k, CELL - FOOT))
+    k = .105 if n in ('office', 'boss4') else .16
+    if not sit: cells += [legs(cells[1], k), legs(cells[2], k)]
     sheet = np.zeros((CELL * 2, CELL * 4, 4), np.uint8)
     for i, c in enumerate(cells): sheet[i // 4 * CELL:(i // 4 + 1) * CELL, i % 4 * CELL:(i % 4 + 1) * CELL] = c.clip(0, 255)
     os.makedirs(f'{ROOT}/src/img', exist_ok=True)
