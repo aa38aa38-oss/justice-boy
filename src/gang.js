@@ -32,7 +32,7 @@ class Goon extends Person {
     if (this.state === 'off') return;
     if (this.state === 'cry' && this.st > 3.6) { this.state = 'leave'; this.st = 0; this.said = '對不起,我改!'; this.sayT = 3; }
     if (this.state === 'leave') { // 反省完,往場外走,不再回來
-      this.t += dt; this.st += dt; this.face(eye); const s = this.t * 2.6 % 2 | 0, me = this.mesh; this.cell(WALK + (s ? 5 : 0)); me.rotation.z = 0; me.position.y = Math.abs(Math.sin(this.t * 2.6 * Math.PI)) * .03; me.material.color.set(0xd4dcf4); this.slide((this.pos.x < 0 ? -1 : 1) * 1.7 * dt, 0, fx);
+      this.t += dt; this.st += dt; this.lean = 0; this.step = Math.sin(this.t * 2.6 * Math.PI) * .42; this.spring(dt); this.face(eye); const s = this.t * 2.6 % 2 | 0, me = this.mesh; this.cell(WALK + (s ? 5 : 0)); me.rotation.z = 0; me.position.y = Math.abs(Math.sin(this.t * 2.6 * Math.PI)) * .03; me.material.color.set(0xd4dcf4); this.slide((this.pos.x < 0 ? -1 : 1) * 1.7 * dt, 0, fx);
       if (this.st > 1.8) { for (let i = 0; i < 10; i++) fx.smoke(V.set(this.pos.x + rnd(.5), Math.random() * 1.6, this.pos.z), 1.5); this.off(); } return;
     }
     super.update(dt, fx, eye);

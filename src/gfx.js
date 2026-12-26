@@ -65,7 +65,7 @@ export class PixelRenderer {
     this.bright = mk({ t: { value: null }, px: { value: new THREE.Vector2() } }, `varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
       void main(){ vec3 s=vec3(0.); for(int x=0;x<4;x++)for(int y=0;y<4;y++){ vec3 c=min(texture2D(t,vUv+(vec2(x,y)-1.5)*px).rgb,vec3(1.6)); s+=c*smoothstep(.85,1.5,max(c.r,max(c.g,c.b))); } gl_FragColor=vec4(s/16.,1.); }`);
     this.blur = mk({ t: { value: null }, d: { value: new THREE.Vector2() } }, `varying vec2 vUv; uniform sampler2D t; uniform vec2 d;
-      void main(){ vec3 s=vec3(0.); float w=0.; for(int i=-5;i<=5;i++){ float k=exp(-float(i*i)/10.); s+=texture2D(t,vUv+d*float(i)).rgb*k; w+=k; } gl_FragColor=vec4(s/w,1.); }`);
+      void main(){ vec3 s=vec3(0.); float w=0.; for(int i=-5;i<=5;i++){ float k=exp(-float(i*i)/14.); s+=texture2D(t,vUv+d*float(i)).rgb*k; w+=k; } gl_FragColor=vec4(s/w,1.); }`);
     this.post = mk({ c: { value: null }, g: { value: null }, b: { value: null }, flash: { value: 0 } }, `varying vec2 vUv; uniform sampler2D c,g,b; uniform float flash;
       vec4 G(ivec2 p){ return texelFetch(g,clamp(p,ivec2(0),textureSize(g,0)-1),0); }
       float bayer(ivec2 p){ int x=p.x&3,y=p.y&3; int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[y*4+x])+.5)/16.-.5; }
@@ -97,9 +97,9 @@ export class PixelRenderer {
     if (vm) { r.clearDepth(); r.render(vm, vmCam); }
     const [c, g] = this.rt.textures;
     this.bright.uniforms.t.value = c; this.bright.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.bright, this.b1);
-    for (let i = 0; i < 2; i++) {
-      this.blur.uniforms.t.value = this.b1.texture; this.blur.uniforms.d.value.set(4 / this.w, 0); this.pass(this.blur, this.b2);
-      this.blur.uniforms.t.value = this.b2.texture; this.blur.uniforms.d.value.set(0, 4 / this.h); this.pass(this.blur, this.b1);
+    {
+      this.blur.uniforms.t.value = this.b1.texture; this.blur.uniforms.d.value.set(5.5 / this.w, 0); this.pass(this.blur, this.b2);
+      this.blur.uniforms.t.value = this.b2.texture; this.blur.uniforms.d.value.set(0, 5.5 / this.h); this.pass(this.blur, this.b1);
     }
     const u = this.post.uniforms; u.c.value = c; u.g.value = g; u.b.value = this.b1.texture; this.pass(this.post, null);
   }

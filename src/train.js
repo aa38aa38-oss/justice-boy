@@ -59,7 +59,7 @@ export function buildTrain(scene, cast) {
     for (const x of XS) {
       F(box(.6, .16, .6, BLUE, x, .42, z + .3), box(.56, .1, .5, 0x4a4f78, x, .3, z + .28), box(.1, .3, .4, 0x5a5f8c, x, .14, z + .25));
       const key = taken.get(x.toFixed(2) + '_' + car + r);
-      if (!key) back(F, x, z); else { const g = new THREE.Group(), K = new Batch(); g.position.set(x, .45, z); back((...q) => K.add(mat, ...q.map(e => place(e, -x, -.45, -z))), x, z); K.build(g); scene.add(g); moving.push([key, g]); }
+      if (!key) back(F, x, z); else { const g = new THREE.Group(), K = new Batch(); g.userData.move = 1; g.position.set(x, .45, z); back((...q) => K.add(mat, ...q.map(e => place(e, -x, -.45, -z))), x, z); K.build(g); scene.add(g); moving.push([key, g]); }
     }
     for (const [a, b] of [[XS[0], XS[2]], [XS[3], XS[4]]]) { const x0 = a - .34, x1 = b + .34; for (let x = x0; x <= x1 + .01; x += .69) F(box(.07, .06, .46, 0xd8def4, x, .66, z + .26), box(.06, .3, .1, 0x8f98c0, x, .5, z + .1)); col.push([x0, x1, z - .1, z + .1, 1.15], [x0, x1, z + .1, z + .62, .5]); }
     const m = decal(40, 20, (g) => { g.fillStyle = '#2a2048'; g.fillRect(0, 0, 40, 20); g.fillStyle = '#ffe36a'; g.font = `900 15px ${FONT}`; g.textAlign = 'center'; g.fillText(r + 1 + (car ? ROWS : 0) + '排', 20, 16); }); for (const [x, s] of [[-.72, 1], [.72, -1]]) B.add(m, plane(.22, .11, x + s * .025, 1.0, z, 0, s * Math.PI / 2));

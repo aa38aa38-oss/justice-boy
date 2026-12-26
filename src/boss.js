@@ -29,7 +29,7 @@ class Boss extends Person {
     if (this.state !== 'boss') return '';
     if (this.act !== 'stun') return this.guard(kind, dir, fx);
     if (kind !== 1) return 'weak';
-    this.hp--; this.took++; this.flash = 1; this.vel.set(dir.x * 1.6, 0, dir.z * 1.6);
+    this.hp--; this.took++; this.flinch(1, Math.random() < .5 ? -1 : 1); this.flash = 1; this.vel.set(dir.x * 1.6, 0, dir.z * 1.6);
     if (this.hp <= 0) { this.judged = true; super.hit(dir.x, dir.z, 8, false); return 'down'; }
     if (this.took >= this.max / 2) this.recover();
     return 'hit';
@@ -37,26 +37,26 @@ class Boss extends Person {
   update(dt, fx, eye) {
     if (this.state === 'off') return;
     if (this.state === 'fly' || this.state === 'cry') { if (this.state === 'cry') this.st = Math.min(this.st, 5); return super.update(dt, fx, eye); }
-    this.t += dt; this.at0 += dt; this.sayT -= dt; if (this.sayT <= 0) this.said = ''; this.face(eye);
+    this.step = this.lean = 0; this.t += dt; this.at0 += dt; this.sayT -= dt; if (this.sayT <= 0) this.said = ''; this.face(eye);
     const me = this.mesh, p = this.pos, t = this.t, go = (dx, dz) => { let hit = false; if (fx.arena(p.x + dx, p.z, .6)) p.x += dx; else hit = true; if (fx.arena(p.x, p.z + dz, .6)) p.z += dz; else hit = true; return hit; };
     this.bite -= dt; this.flash = Math.max(0, this.flash - dt * 4);
     if (this.state === 'pose') { this.cell(0); me.scale.y = 1 + Math.sin(t * 2) * .01; }
     else if (this.act === 'stun') {
       this.cell(CRY); me.rotation.z = Math.sin(t * 18) * .03; go(this.vel.x * dt, this.vel.z * dt); this.vel.multiplyScalar(1 - Math.min(1, dt * 6)); if ((this.stun -= dt) <= 0) this.recover();
     } else if (this.act === 'move') {
-      const s = t * 2.4 % 2 | 0; this.cell(WALK + (s ? 5 : 0)); me.position.y = Math.abs(Math.sin(t * 2.4 * Math.PI)) * .03;
+      const s = t * 2.4 % 2 | 0; this.cell(WALK + (s ? 5 : 0)); this.step = Math.sin(t * 2.4 * Math.PI) * .4; me.position.y = Math.abs(Math.sin(t * 2.4 * Math.PI)) * .03;
       const want = this.dist > 7.5 ? 1 : this.dist < 4.5 ? -.8 : 0, sp = (1.7 + this.round * .5) * dt, side = Math.sin(t * .55) > 0 ? 1 : -1;
       go((this.vx * want + this.rx * side * .8) * sp, (this.vz * want + this.rz * side * .8) * sp);
       if ((this.cd -= dt) <= 0) { const a = this.o.moves.filter(m => m !== this.last2), n = a[Math.random() * a.length | 0]; this.last2 = n; this.go(n); this.say(n, 2); if (n === 'charge' || n === 'ring') fx.warn(); }
     } else this.play(this.act, this.at0, this.round, dt, fx, go);
     if (this.state === 'boss' || this.state === 'pose') this.aura(dt, fx);
-    me.material.color.set(0xf4e6e6); if (this.flash > 0) me.material.color.lerp(FLASH, this.flash); else if (this.act === 'charge') me.material.color.lerp(RED, .35);
+    me.material.color.set(0xf4e6e6); this.spring(dt); if (this.flash > 0) me.material.color.lerp(FLASH, this.flash); else if (this.act === 'charge') me.material.color.lerp(RED, .35);
   }
   // 直線衝撞:先抖動預告,再鎖定方向衝出去。回傳 true 表示撞到東西
   rush(a, k, dt, fx, go, speed) {
     const me = this.mesh, t = this.t, p = this.pos; this.cell(RAGE);
     if (a < .95) { me.position.x = Math.sin(t * 60) * .03; this.cx = this.vx; this.cz = this.vz; return false; }
-    me.position.x = 0; me.position.y = Math.abs(Math.sin(t * 14)) * .12; const sp = speed * dt; if (Math.random() < dt * 40) fx.smoke(V.set(p.x, .15, p.z), 2);
+    me.position.x = 0; me.position.y = Math.abs(Math.sin(t * 14)) * .12; this.step = Math.sin(t * 14) * .8; const sp = speed * dt; if (Math.random() < dt * 40) fx.smoke(V.set(p.x, .15, p.z), 2);
     if (this.dist < 1.35 && this.bite <= 0) { this.bite = 1.2; fx.hurt(10, this); this.bumped = true; }
     return go(this.cx * sp, this.cz * sp) && a > 1.1;
   }
