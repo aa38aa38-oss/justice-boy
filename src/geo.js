@@ -71,7 +71,7 @@ export class Batch {
     for (const [mat, all] of this.m) { // 大的場景每 12 公尺切一段,看不到的那幾段顯示卡就不用畫
       const part = new Map(), big = all.reduce((n, g) => n + g.attributes.position.count, 0) > 9000;
       for (const g of all) { let k = 0; if (big) { g.computeBoundingBox(); const b = g.boundingBox; k = b.max.z - b.min.z > 24 ? 'long' : Math.floor((b.max.z + b.min.z) / 24); } if (!part.has(k)) part.set(k, []); part.get(k).push(g); }
-      for (const gs of part.values()) { const me = new THREE.Mesh(merge(gs), mat); me.castShadow = !mat.userData.noCast; me.receiveShadow = true; scene.add(me); }
+      for (const gs of part.values()) { const me = new THREE.Mesh(merge(gs), mat); me.castShadow = !mat.userData.noCast; me.receiveShadow = true; me.matrixAutoUpdate = false; scene.add(me); }
     }
   }
 }

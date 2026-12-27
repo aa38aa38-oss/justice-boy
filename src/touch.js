@@ -1,5 +1,5 @@
 // 手機觸控:左手推桿移動、右手滑動看四周、按鈕噴水/跳/換水砲/看清楚
-export const fit = (W, H) => ({ fire: [W - 78, H - 84, 40], jump: [W - 162, H - 40, 27], swap: [W - 158, H - 108, 27], aim: [W - 92, H - 168, 25], pause: [W - 184, 27, 19], full: [W - 184, 75, 23] });
+export const fit = (W, H) => ({ fire: [W - 78, H - 84, 40], jump: [W - 162, H - 40, 27], swap: [W - 158, H - 108, 27], aim: [W - 92, H - 168, 25], pause: [W - 185, 38, 22], full: [W - 234, 38, 22] });
 const R = 46, HOLD = 1.5; // 推桿半徑;推超過 HOLD 倍就是跑步
 
 // 全螢幕圖示:四個角,inward=離開
@@ -8,20 +8,20 @@ export function corners(c, x, y, inward) { c.fillStyle = '#ffd04a'; const k = in
 export function makeTouch(el, g) { // g:遊戲提供的接口
   const stick = { x: 0, y: 0, run: false, on: false, ox: 0, oy: 0, px: 0, py: 0 }, T = new Map();
   const rest = () => Object.assign(stick, { x: 0, y: 0, run: false, on: false }), clear = () => { rest(); T.clear(); };
-  const hit = (p) => { const b = fit(...g.size()); if (!g.canFull()) delete b.full; let best = null, bd = 1; for (const k in b) { const d = Math.hypot(p[0] - b[k][0], p[1] - b[k][1]) / (b[k][2] + 9); if (d < bd) { bd = d; best = k; } } return best; };
+  const hit = (p) => { const b = fit(...g.size()); if (!g.canFull()) delete b.full; let best = null, bd = 1; for (const k in b) { const d = Math.hypot(p[0] - b[k][0], p[1] - b[k][1]) / (b[k][2] + (k === 'pause' ? 18 : 9)); if (d < bd) { bd = d; best = k; } } return best; };
   const move = (p) => { const dx = p[0] - stick.ox, dy = p[1] - stick.oy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / R), c = Math.min(d, R * 1.2); stick.x = dx / d * k; stick.y = dy / d * k; stick.run = d > R * HOLD; stick.px = stick.ox + dx / d * c; stick.py = stick.oy + dy / d * c; };
   const release = (t) => { if (t.role === 'stick') rest(); if (t.role === 'fire') g.fire(false); if (t.role === 'jump') g.jump(false); };
   el.addEventListener('touchstart', (e) => {
     e.preventDefault(); g.begin();
     for (const c of e.changedTouches) {
       const p = g.map(c.clientX, c.clientY), t = { role: 'tap', p, s: p }; T.set(c.identifier, t); if (!g.live()) continue; const b = hit(p), [W] = g.size();
-      if (b === 'pause' || b === 'full') t.role = b; else if (b === 'fire') { t.role = 'fire'; g.fire(true); } else if (b === 'jump') { t.role = 'jump'; g.jump(true); } else if (b === 'swap') { t.role = 'none'; g.swap(); } else if (b === 'aim') { t.role = 'look'; g.aim(); }
+      if (b === 'pause') { g.pause(); return; } if (b === 'full') t.role = b; else if (b === 'fire') { t.role = 'fire'; g.fire(true); } else if (b === 'jump') { t.role = 'jump'; g.jump(true); } else if (b === 'swap') { t.role = 'none'; g.swap(); } else if (b === 'aim') { t.role = 'look'; g.aim(); }
       else if (p[0] < W * .42 && !stick.on) { t.role = 'stick'; stick.on = true; stick.ox = stick.px = p[0]; stick.oy = stick.py = p[1]; } else t.role = 'look';
     }
   }, { passive: false });
   el.addEventListener('touchmove', (e) => { e.preventDefault(); for (const c of e.changedTouches) { const t = T.get(c.identifier); if (!t) continue; const p = g.map(c.clientX, c.clientY); if (t.role === 'stick') move(p); if (t.role === 'look' || t.role === 'fire') g.look(p[0] - t.p[0], p[1] - t.p[1]); t.p = p; } }, { passive: false });
   const end = (e) => {
-    e.preventDefault(); for (const c of e.changedTouches) { const t = T.get(c.identifier); if (!t) continue; T.delete(c.identifier); release(t); if (e.type === 'touchend') { if (t.role === 'pause') g.pause(); if (t.role === 'full') g.full(); if (t.role === 'tap' && Math.hypot(t.p[0] - t.s[0], t.p[1] - t.s[1]) < 24) g.tap(t.p); } }
+    e.preventDefault(); for (const c of e.changedTouches) { const t = T.get(c.identifier); if (!t) continue; T.delete(c.identifier); release(t); if (e.type === 'touchend') { if (t.role === 'full') g.full(); if (t.role === 'tap' && Math.hypot(t.p[0] - t.s[0], t.p[1] - t.s[1]) < 24) g.tap(t.p); } }
     if (!e.touches.length) { clear(); g.fire(false); g.jump(false); }
   };
   el.addEventListener('touchend', end, { passive: false }); el.addEventListener('touchcancel', end, { passive: false });

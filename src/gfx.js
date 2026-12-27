@@ -1,6 +1,9 @@
 // 畫面核心:卡通材質、低解析度像素化、描邊、光暈、天空
 import * as THREE from 'three';
 
+// 看不見的東西(別關的場景、沒在用的道具)不用每格重算位置
+{ const U = THREE.Object3D.prototype.updateMatrixWorld; THREE.Object3D.prototype.updateMatrixWorld = function (f) { if (this.visible || f) U.call(this, f); }; }
+
 export function rng(seed) {
   let s = seed >>> 0;
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -90,6 +93,7 @@ export class PixelRenderer {
     this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false);
     this.rt.setSize(w, h); this.b1.setSize(w >> 2, h >> 2); this.b2.setSize(w >> 2, h >> 2);
   }
+  warm(scene, cam) { this.r.setRenderTarget(this.rt); this.r.compile(scene, cam); this.r.setRenderTarget(null); } // 進關卡時先把所有材質準備好,第一次噴水才不會頓一下
   pass(m, t) { this.quad.material = m; this.r.setRenderTarget(t); this.r.render(this.qs, this.qc); }
   render(scene, cam, vm, vmCam) {
     const r = this.r; r.info.reset();

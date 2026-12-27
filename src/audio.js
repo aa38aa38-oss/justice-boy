@@ -36,13 +36,14 @@ export function makeAudio(S) {
       const hear = new Set(); let near = 0;
       if (q.phones) for (const p of q.list) {
         let e = live.get(p.key); const d = Math.hypot(p.x, p.z), v = p.v || 1; hear.add(p.key); near = Math.max(near, v * Math.max(0, 1 - d / 9));
-        if (!e) { const g = AC.createGain(), n = AC.createPanner(); n.panningModel = low ? 'equalpower' : 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = 2.4; n.rolloffFactor = 1.5; g.gain.value = 0; g.connect(n).connect(phoneBus); e = { kind: p.kind, g, n, end: 0 }; live.set(p.key, e); }
-        if (e.n.positionX) { e.n.positionX.setTargetAtTime(p.x, t, .03); e.n.positionY.setTargetAtTime(p.y, t, .03); e.n.positionZ.setTargetAtTime(p.z, t, .03); } else e.n.setPosition(p.x, p.y, p.z);
-        level(e.g, v * Math.min(1, Math.max(0, (24 - d) / 8)));
+        if (!e) { const g = AC.createGain(), n = AC.createPanner(); n.panningModel = low ? 'equalpower' : 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = 2.4; n.rolloffFactor = 1.5; g.gain.value = 0; g.connect(n).connect(phoneBus); e = { kind: p.kind, g, n, end: 0, at: -1 }; live.set(p.key, e); }
         if (t > e.end) next(e, t);
+        if (t - e.at < .1) continue; e.at = t; // 一秒更新十次就夠;每格都更新,手機會越積越多、越來越頓
+        if (e.n.positionX) { e.n.positionX.setTargetAtTime(p.x, t, .06); e.n.positionY.setTargetAtTime(p.y, t, .06); e.n.positionZ.setTargetAtTime(p.z, t, .06); } else e.n.setPosition(p.x, p.y, p.z);
+        level(e.g, v * Math.min(1, Math.max(0, (24 - d) / 8)));
       }
       for (const [k, e] of live) if (!hear.has(k)) { live.delete(k); fade(e, t, .12); }
-      if (t - last > .05) { last = t; level(musicBus, m * S.music / 100 * q.vol * (1 - .5 * near)); level(sfxBus, m * S.sound / 100); level(phoneBus, m * S.sound / 100 * (q.hush ? .3 : 1)); tone.frequency.setTargetAtTime(q.dull ? 420 : 18000, t, .2); }
+      if (t - last > .1) { last = t; level(musicBus, m * S.music / 100 * q.vol * (1 - .5 * near)); level(sfxBus, m * S.sound / 100); level(phoneBus, m * S.sound / 100 * (q.hush ? .3 : 1)); tone.frequency.setTargetAtTime(q.dull ? 420 : 18000, t, .2); }
     },
     // 手機泡水:聲音往下掉、咕嚕咕嚕,然後斷掉
     drown(key) { const e = live.get(key); if (!e) return; live.delete(key); const t = AC.currentTime; if (e.s) { e.s.playbackRate.setValueAtTime(1, t); e.s.playbackRate.exponentialRampToValueAtTime(.18, t + .75); } fade(e, t, .22, .5);
