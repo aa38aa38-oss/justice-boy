@@ -68,7 +68,8 @@ const CAST = [ // 高鐵上沒有人會火大(不寫 fight):打中就反省、�
 class Nobody { constructor() { this.img = Object.assign(new Image(), { src: student }); this.root = { visible: false }; this.state = 'off'; this.said = ''; this.alive = false; this.st = 0; } update() {} hide() {} }
 
 export default {
-  no: 2, name: '正義高鐵', sub: '下一站:捷運公園', song: 'train', par: 420, goal: '找出 8 個違規乘客', careful: '戴耳機、小聲講、被壓扁的不算', quota: CAST.filter(o => o.bad).length, sniff: '那邊有人很超過', done: '夜市排好隊了,高鐵也安靜了',
+  no: 2, name: '正義高鐵', sub: '下一站:捷運公園', song: 'train', par: 420, goal: '找出 8 個違規乘客', careful: '頭上掛紅牌子的就是,其他人別打', quota: CAST.filter(o => o.bad).length, sniff: '那邊有人很超過', near: 2.5, mark: { spread: '佔位子!', recline: '躺太平!', call: '吼電話!', loud: '開外放!' }, // near:指路箭頭顯示到多近;mark:違規的人頭上的紅牌子
+  done: '夜市排好隊了,高鐵也安靜了',
   build: buildTrain, cast: CAST, Boss: Nobody, bossName: '被擠扁的女同學',
   spawn: [0, 4], gate: -999, enter: -9999, bossAt: [0, 0], arena: -999, back: 0,
   env: { fog: [0x5a4a90, 18, 60], hemi: [0xf2ecff, 0x8a7ac0, 2.5], sun: [0xfff0dc, .9], at: [-4, 30, 14], sky: [.3, .26, .55], gun: '#efe8ff' },
@@ -87,5 +88,5 @@ export default {
     call: { t: '違規:大聲講電話', ok: '對著手機用吼的', no: '摀嘴小聲講的' },
     loud: { t: '違規:手機外放', ok: '聲音開喇叭放出來', no: '戴耳機的' },
   },
-  tips: ['慢慢走,聽聲音找人'],
+  tips: ['頭上有紅牌子的就是違規'],
 };
